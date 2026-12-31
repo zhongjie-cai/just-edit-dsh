@@ -18,7 +18,7 @@ DSH Go 是 Flutter 桌面/移动客户端（"Go" 与 Go 语言无关）。它有
 
 本插件依赖 0.4.0-alpha.2 起才有的绝对 `WorkspaceLocation` 契约（0.3 收的是裸路径字符串），同一份代码不可能在 0.3 与 0.4 上都正确：
 
-- **A（当前姿态）**：只保证 0.4.x 宿主（桌面 / SSH 到装了 0.4 的机器）。移动端等 DSH Go 的引擎锁升到 0.4 后自然可装。
+- **A（已选定）**：只保证 0.4.x 宿主（桌面 / SSH 到装了 0.4 的机器）。移动端等 DSH Go 的引擎锁升到 0.4（`runtime/locks/` 出现 0.4.x）后自然可装；B/C 保留为将来选项。
 - **B（0.3 兼容分支）**：为 0.3 出一条分支（`engines.dsh: ^0.3.0-rc.2 <0.4`）：`fs.ts` 退回裸路径、去掉 `?host=`/`hostId`（0.3 没有执行主机坐标）、避开 0.4 才有的面。代价：两套构建与测试矩阵。
 - **C（运行时特性探测）**：一份代码探测契约形态（先按 `{ path }` 调一次 `stat`，遇校验类错误退回裸路径）。代价：依赖错误语义、多一次探测，且必须在真 0.3 宿主上实测过才可信。
 
@@ -77,7 +77,7 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 | 形式 | 做法 | 状态 |
 |---|---|---|
 | **tarball（默认）** | 在 `package/` 下 `npm pack` → `package/zhongjie-cai-just-edit-review-<ver>.tgz`；插件页"添加插件"或 `install_bundle` 按 `file:` 安装 | 已在用；无外部依赖，升级换包 |
-| npm 发布 | 先定 `license`（当前**未填**，发布前必须选，例如 MIT），再 `npm publish --access public`；之后 `install_bundle` 可按 `@zhongjie-cai/just-edit-review@<ver>` 装 | 包名与元数据已就绪，发布由你执行（我不代发布） |
+| npm 发布 | 包名与元数据已就绪（含 `"license": "MIT"`、`repository`、`package/README.md`）；发布由你执行：`cd package && npm publish --access public`，之后 `install_bundle` 可按 `@zhongjie-cai/just-edit-review@<ver>` 装 | 已准备，未发布（我不代发布） |
 | 插件索引（实验性） | 启用 `@deepseek-ai/dsh-experimental-plugin-market-bundle`，把 bundle 加进自建索引 | 依赖实验性 bundle，需要发布渠道 |
 
 改名后 profile 里是**新包名**：旧的 `@local/just-edit-review` 要卸载，避免同一面板被装两份（两套 tab 类型、两份卡片注册）。

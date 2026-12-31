@@ -1,0 +1,52 @@
+# Changelog
+
+本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
+
+## 0.8.1 — 2026-12-31
+- 许可定为 **MIT**（`package/LICENSE`），补 `package/README.md`（npm/插件页向）与仓库 `README.md` 重写。
+- 文档：DSH Go 引擎模型更正为**两类**——移动端本机引擎把官方 DSH 钉在 `0.3.0-rc.2`（`runtime/locks/` + sha256），桌面 "This computer" / SSH 用用户自己安装的 DSH。新增版本门槛的三条路线（当前选 A：只保证 0.4.x）。
+
+## 0.8.0 — 2026-12-31
+- **包名改为可发布的 `@zhongjie-cai/just-edit-review`**（原 `@local/just-edit-review`），去掉 `private`，补 `repository`/`bugs`/`homepage`/`keywords`。
+- 身份单一真源：`package/package.json` 的 `name` 驱动 `build.mjs` 的 module id、`sync.mjs` 的安装目录、`index.ts` 的 `PACKAGE_ID`/`ROW_ID`（含 `plugins.row.config` 的 key）与 `cordis.patch.yml` 的 `name`。换 scope 只改一行。
+- profile 里卸载旧 `@local` bundle，避免面板被装两份。
+
+## 0.7.3 — 2026-12-31
+- 新增 `docs/DSH-GO.md`：安装路径（tarball / 插件市场 / `dsh plugin add`）、12 项验证清单（并标注每项当前验证状态）、降级矩阵、分发方式；DESIGN §9 按本机证据重写。
+
+## 0.7.2 — 2026-12-31
+- 锚点精确到第 N 个同名标题（`headingAnchors` 与渲染器同一遍历与去重，按序号揭示）；`-` 不敏感容错匹配（`#ab` 命中 `A.B`）；找不到目标不再给可点条目。
+- **修复潜在崩溃**：`renderList` 引用了未传入的 `seen`（列表项内出现标题/嵌套块时会 `ReferenceError`）。
+
+## 0.7.1 — 2026-12-31
+- **文档内 `#锚点` 跳转**：标题渲染带 `id`/`data-je-slug`（保留中文与任意文字脚本，重复标题加 `-1`），点击滚动到该标题并闪烁。
+
+## 0.7.0 — 2026-12-31
+- **稿件内链接可跳转**：`resolveDocLink` 按所在文档目录解析相对链接（`/` 开头按工作区根，`.`/`..` 折叠，剥 `#`/`?`，解码 `%xx`）；目标为稿件 → 面板内打开（保持工作区相对身份），其它类型 → 交给右侧栏（内置预览或开启接管后的本面板）。悬停显示解析后的目标。
+
+## 0.6.1 — 2026-12-31
+- 内联图片的 `readBytes` 也带上执行主机 `hostId`（相对 location 仍按绝对 `baseFile` 解析）。
+
+## 0.6.0 — 2026-12-31
+- **远程执行主机会话支持**：`sessionWorkspace` 读 `workingDirectoryHost` 投影（`{ id, cwd }`）→ 根目录取 `cwd` 并在每次文件调用带 `hostId`；解析地址里的 `?host=`；右键菜单 `target.hostId` 作为单次覆盖；跨主机时保留绝对路径。store 每次调用惰性重解析（会话中途换主机立即生效）。
+
+## 0.5.0 — 2026-12-31
+- **插件详情页「设置」**：注册 keyed slot `plugins.row.config`（key `<包名>#just-edit-review`），提供 `summary`（一行摘要）与 `page`（开关+说明）两种视图；与面板 ⚙ 的开关同一状态源、互相订阅。
+
+## 0.4.0 — 2026-12-31
+- **右键菜单「用审阅面板打开」**：`contextMenus.register({ target: 'file' })`，只对 `.md/.markdown/.txt` 出项，与接管开关、Shift 无关；菜单 target 的绝对路径按会话根还原、保留行号。`inject` 增加 `contextMenus`。
+- 面板 ⚙ 弹层更名为「审阅面板设置」，接管开关置于首行（原先被"自定义动作"标题掩盖）。
+
+## 0.3.0 — 2026-12-31
+- **适配 DSH 0.4.0-rc.2**：Workspace Files 六个 RPC 改收绝对 `WorkspaceLocation`（`{ path, hostId? }`）→ 面板保持工作区相对身份，调用点用 `absoluteUnder` 拼接；Session Controller 移除 `/client/directories` → 根目录改读 `session.workingDirectory()`。`engines.dsh` 升到 `^0.4.0-rc.2`。
+- 全局接管 `.md/.txt`：tab 类型在 `extension` 档 claim `dsh-resource://file/...`（内置预览在 `fallback` 档被胜过），`canOpen` 受**接管开关（默认关）**与 **Shift+点击**（document 捕获阶段记时间戳，claim 同步读取）门控；面板可按 `navigation.address` 打开稿件。
+- 修复：`params.line` 在文件树 `openResource`（无 params）时读 `undefined.line` 崩溃；`scrollIntoView` 缺失环境下的防护；chat 地址绝对路径的相对化。
+- 测试侧：Node 26 的实验性 `localStorage` 会遮蔽 jsdom 实现，`tests/panel-mount.test.ts` 加内存 Storage 兜底。
+
+## 0.2.0 — 2026-12-30（v1.1 批量）
+- 发送方式**排队 / 打断（steer）**；`.txt` 稿件与列表搜索；**自定义动作**（名称+指令，随浏览器保存）与消息模板；键盘选区与焦点陷阱。
+- 宿主侧 **`review_request` 工具**（零依赖纯 JS，任何客户端可见）；聊天流里的**专属审阅卡片**（`tool.call.toolview` keyed slot）；卡片点击 → 在面板中打开并定位闪烁；面板发出消息的**内联跳转芯片**（`userText` 规则 + `conversation.user.text.node`）。
+- 修复：未声明 `sidebarRight` 时 Cordis `AccessError` 令整个激活中止（卡片与标签消失）；tab 标题空白（标题 seat 覆盖假设注入了 `t`）。
+
+## 0.1.0 — 初版（M0–M4）
+- 右侧栏「稿件审阅」面板：递归列举与渲染稿件、选区 → 动作 → 描述对话框 → 结构化消息发送；实时跟进重渲染与变化闪烁、跳变化处；滚动记忆、会话状态与排队数显示；本地图片内联；列表错误可见与重试；面板错误边界。

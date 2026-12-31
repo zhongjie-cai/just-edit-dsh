@@ -1,7 +1,8 @@
 {
   "name": "@zhongjie-cai/just-edit-review",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "type": "module",
+  "license": "MIT",
   "description": "just-edit-style manuscript review panel for DeepSeek Harness: list and render workspace Markdown, select text, send structured edit requests to the agent, and follow live changes.",
   "repository": {
     "type": "git",
@@ -25,6 +26,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
+    "README.md",
+    "LICENSE",
     "icon.svg"
   ],
   "dsh": {

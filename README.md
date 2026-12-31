@@ -1,53 +1,53 @@
 # just-edit-dsh
 
-把 [just-edit](https://github.com/zhongjie-cai/just-edit) 的「浏览稿件 → 选中文字 → 让 AI 改 → 实时跟进」核心体验做成 **DeepSeek Harness（DSH）插件**，同时兼容 [DSH Go](https://github.com/ccch1mneyyy/dsh-go)（社区 Flutter 客户端，桌面端内置官方 DSH 运行时）。架构为 **Client-first**：全部业务逻辑在浏览器 Client 模块，宿主侧零 JS 逻辑，只依赖标准 Remote wire 契约。
+把 [just-edit](https://github.com/zhongjie-cai/just-edit) 的「浏览稿件 → 选中文字 → 让 AI 改 → 实时跟进」核心体验做成 **DeepSeek Harness（DSH）插件**：一个 profile bundle，内含**浏览器 Client**（面板、卡片、菜单、设置）与一个**零依赖宿主半区**（`review_request` 工具）。用户向文档见 [`package/README.md`](package/README.md)。
 
-## 它做什么
+## 功能一览
 
-1. 在 DSH Web GUI 右侧栏提供「稿件审阅」面板，递归列举并渲染当前会话工作目录下的 Markdown 稿件；
-2. 选中正文文字 → 浮出「修改 / 调整 / 删除」动作 → 描述对话框（可留空）→ 组装成一条普通用户消息发给 agent；
-3. agent 改稿时面板实时重渲染（变化块闪烁），并展示会话执行状态（空闲/运行中/排队请求数）；
-4. 执行期间你可以继续在同一面板审阅其他稿件、继续排队新请求。
+- 右侧栏「稿件审阅」面板：递归列举并渲染会话工作目录下的 `.md/.markdown/.txt`（搜索、本地图片内联、`.txt` 按行分段）。
+- 选中正文 → 动作条（修改/调整/删除 + **自定义动作**）→ 描述对话框 → 结构化用户消息发送；可选**排队**或**打断（steer）**。
+- **实时跟进**：外部改动自动重读重渲染、变化块闪烁、一键跳变化处；滚动记忆、会话状态与排队计数。
+- **`review_request` 工具**：任何客户端都能收到结构化审阅请求；Web 流里渲染为**审阅卡片**，面板发出的消息带**内联跳转芯片**。
+- **进面板**：引导页 / 卡片 / 芯片 / **右键菜单「用审阅面板打开」** / **Shift+点击** `.md/.txt`。
+- **接管开关（默认关）**：开启后全产品 `.md/.txt` 链接都进面板（取代内置预览）；插件详情页「设置」与面板 ⚙ 同一开关。
+- **稿件内链接**：相对链接按文档目录解析、可点击；`#锚点` 滚动+闪烁（中文标题、重复标题 `-1`、`-` 不敏感容错）。
+- **远程执行主机**会话：按 `workingDirectoryHost` 取根目录并在每次文件调用带 `hostId`。
 
-## 在哪打开
+## 宿主与版本要求
 
-面板只出现在 **DSH 官方 Web UI**：刷新页面 → 打开工作目录含 `.md` 的会话 → 展开右侧栏 → 引导页（"开始"）点「稿件审阅」卡片。
-DSH Go 的原生聊天视图不渲染 Web 插件（其插件页会标注为"网页版"）；要在 DSH Go 里用，把会话切到官方 Web UI 视图（手机使用需先扫码配对连上 PC 网关；提示"没有连上这台PC"是该连接未建立，与插件无关）。
-
-## 文档
-
-- [需求文档](docs/REQUIREMENTS.md)（含开放问题）
-- [设计文档](docs/DESIGN.md)（架构、宿主接口、消息模板、dsh-go 兼容矩阵）
-- [开发计划与里程碑](docs/PLAN.md)
+| 宿主 | 结论 |
+|---|---|
+| DSH Web GUI（`dsh web`）、DSH Desktop | 需要 DSH **`^0.4.0-rc.2`**（0.4 起 Workspace Files 用绝对 `WorkspaceLocation`） |
+| DSH Go | **两类引擎**：移动端本机引擎把官方 DSH 钉在 `0.3.0-rc.2` ⇒ 装不上；桌面 "This computer" / SSH 用**用户自己安装的 DSH**，满足版本即可加载（其原生聊天视图不渲染 Web 插件）。详见 [`docs/DSH-GO.md`](docs/DSH-GO.md) |
+| TUI / 无头 / 其他原生客户端 | 面板不渲染；`review_request` 的请求块可见，可直接在对话回复 |
 
 ## 安装
 
-官方路径：DSH 插件管理中安装本目录（或 npm 包）。**Windows 注意**：本机若对联接点（junction/symlink）有重解析点信任限制，`install_bundle` 直接指向目录会失败；此时用 tgz 方式：
-
 ```bash
-cd package && npm pack          # 生成 local-just-edit-review-<ver>.tgz
+cd package && npm pack     # → zhongjie-cai-just-edit-review-<ver>.tgz
 ```
 
-然后把该 tgz 交给插件管理 `install_bundle`（或 Plugins → Add plugin）。安装启用后（Client HMR 或刷新页面），右侧栏引导页出现「稿件审阅」卡片。
+然后在 DSH 插件管理里按 `file:<绝对路径>` 安装（或让会话里的 agent 装；或 `dsh plugin --profile web add <目录/包名>`）。**Windows 注意**：对联接点（junction/symlink）有重解析信任限制时，目录形式会失败，用 tgz。
 
 ## 开发
 
 ```bash
-npm install         # esbuild / typescript / vitest
-npm run build       # src → package/client.js（提交入库，安装无需构建）
-npm run watch       # 开发期监听
-npm test            # 渲染器/diff/模板单测
+npm install
+npm test          # esbuild 生成 package/client.js + vitest（62 项：core/panel-mount/host-tool/apply-smoke）
+npm run watch     # 开发期监听
+node sync.mjs     # 把产物刷进 %USERPROFILE%\.dsh\profiles\web\node_modules\@zhongjie-cai\just-edit-review
 ```
 
-改动 `package/src` 后的完整回路（tgz 安装形态下）：
+回路：改 `package/src` → `npm test` → `node sync.mjs` → 插件管理 `set_plugin include:just-edit-review false→true`（改了 inject/宿主半区才需要）→ 浏览器 Ctrl+R。身份（包名/module id/安装目录/slot key）全部来自 `package/package.json` 的 `name`，换 scope 只改这一行。
 
-```bash
-node build.mjs      # 或 npm run build
-node sync.mjs       # 把运行时文件刷进 %USERPROFILE%\.dsh\profiles\web\node_modules\@local\just-edit-review
-```
+## 文档
 
-再在插件管理中对该插件 `set_plugin enabled:false` → `enabled:true`（触发重组），Client 模块经 HMR 到达打开的页面；未打开页面则下次加载生效。
+- [`package/README.md`](package/README.md) — 用户向：功能、安装、限制
+- [`CHANGELOG.md`](CHANGELOG.md) — 版本记录
+- [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) · [`docs/DESIGN.md`](docs/DESIGN.md)（架构与宿主契约、DSH Go 兼容矩阵）· [`docs/PLAN.md`](docs/PLAN.md)
+- [`docs/DSH-GO.md`](docs/DSH-GO.md) — 跨客户端对接、12 项验证清单、分发方式
+- [`package/docs/DETAIL.md`](package/docs/DETAIL.md) — 随 bundle 分发的当前行为细节（插件详情页展示）
 
 ## 状态
 
-M0–M4 已实现（列举/渲染/选区动作/发送/实时跟进/闪烁/i18n，20 项单测）；M5 文档与页面走查进行中。
+全部里程碑完成并在真实 GUI 里验证（列表/阅读/选区发送/实时跟进/卡片/芯片/菜单/Shift/接管开关/稿件内链接）；远程执行主机与 DSH Go 的 WebView 视图尚待有环境时端到端复测。许可：MIT。
