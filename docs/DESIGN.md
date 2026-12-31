@@ -1,6 +1,6 @@
 # 设计文档：just-edit 审阅体验 → DSH 插件
 
-> 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.3.0-rc.4` · 兼容目标：DSH Go（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)，见 §9）
+> 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.4.0-rc.2` · 兼容目标：DSH Go（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)，见 §9 与 [DSH-GO.md](./DSH-GO.md)）
 
 ## 1. 总体架构
 
@@ -210,15 +210,23 @@ locales.ts      zh/en 文案键
 
 ## 9. DSH Go 兼容矩阵
 
-**已确认（Q1）**：dsh-go = **[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)（DSH Go）**——Flutter 社区客户端（Android/iOS/HarmonyOS/Windows/macOS/Linux），其桌面形态**内置并运行官方 DSH 运行时**（本机证据：`~/.dsh-go/host/versions/<hash>/lib`，且其向 DSH profile 注入自己的 Host 插件 `include:dsh-go-hive` → `web-hive-plugin.js`；本仓库开发环境即运行在该宿主上，DSH `0.3.0-rc.4`）。因此插件按普通 profile bundle 安装即可工作，无需任何适配。兼容姿态分三层：
+**已确认（本机实测，2025-12-31，Windows）**：dsh-go = **[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)（DSH Go）**——Flutter 桌面/移动社区客户端（`dsh_go.exe` + `data/app.so`，自带 `data/node/node.exe`）。它**不内置 DSH 运行时**，而是**拉起并监管用户自己安装的 `dsh`**：
 
-| 层 | 依赖 | dsh-go 需要 |
+- 启动命令：`dsh web --patch <hive.yml> --host 127.0.0.1 --port 0 --no-open`（`~/.dsh-go/host/versions/<hash>/lib/dsh.js:517-522`），`dsh` 由 `findDsh` 在 PATH 与 npm/pnpm/volta/scoop/winget/mise/bun 等常见安装位置里解析（同文件 `:46-107`、`:126-136`），Windows 的 npm `.cmd` 垫片走 shell。**没有 `--profile`** → 用 DSH 的默认 profile（本机即 `~/.dsh/profiles/web`）。
+- 它注入自己的 Host 插件：`~/.dsh-go/agents/dsh/hive.yml` → `insert: [{ id: dsh-go-hive, name: <agent-host>/lib/web-hive-plugin.js }]`；对 DSH Desktop 则直接往 `~/.dsh/profiles/desktop/cordis.patch.yml` 写同一条目（`lib/desktop-hive.js:48-52`）。
+- 启动令牌写在该日志里（`dsh.js:507-511`，实测 `agents/dsh/web.log` 首行 `dsh web: http://127.0.0.1:<随机端口>/?token=…`），再由 `lib/remote/host-tunnel.js:98` 换成回环 `dsh-auth-*` 会话 cookie ⇒ **令牌随 Host 进程重启失效**。
+- 它的"Web 视图"就是**官方 Web GUI**：自带的只是几个 DOM 垫片（`data/flutter_assets/assets/web/dsh_web_*.js`），选择器全是官方壳的 `[data-slot="main"]`、`[data-slot="rightbar"] button[data-sidebar-right-toggle]` 等 ⇒ `window.__ModuleLoader__` + `/plugins/<pkg>/client.js` 这套插件机制在它里面照常工作。
+- 本机旁证：当前 `:3080` 的宿主是用户 npm 安装的 `@deepseek-ai/dsh`（`C:\Users\zhong\node_modules\.bin\..\@deepseek-ai\dsh\lib\bin.js web`），而 `~/.dsh-go/agents/dsh/` **无 `web.pid`** ⇒ 该实例不是 DSH Go 管理的；DSH Go 会把它识别为"外部实例"（`dsh.js:476-479` `externalInstances`/`dualInstance`）。
+
+⇒ **对接结论：插件无需为 DSH Go 做任何适配**，只要满足：① DSH Go 解析到的那份 `dsh` 版本落在 `engines.dsh`（现 `^0.4.0-rc.2`）内；② 插件装进该 Host 实际使用的 profile（本机是 `web`）；③ 审阅面板出现在"官方 Web UI"视图（原生 UI 视图不渲染）。操作与验证清单见 [DSH-GO.md](./DSH-GO.md)。
+
+| 层 | 依赖 | DSH Go 侧 |
 |---|---|---|
-| 必须 | Remote 方法：`session.prompt/list/state/observeState/control`（经 ISession 门面）、`workspaceFiles.list/read/changes/stat` | 官方 DSH 运行时自带（DSH Go 内置）；SSH/网关连接的远端同样需要可运行的 DSH |
-| 必须 | Web 壳的模块表（`window.__ModuleLoader__`）与 slots 体系（`sidebar.right.pane.tab` 等 key） | 复用官方 Web 前端（DSH Go 的"官方 Web UI"视图即是）；其原生 UI 视图不渲染本面板 |
-| 降级 | bundle/patch 安装机制（把行写进 profile） | 若未来出现不跑 JS Host Loader 的纯 wire 宿主：`index.js` 无逻辑 ⇒ 只需装载 `client.js` 与 tab 定义；提供"手动注入 client 模块"的说明 |
+| 必须 | Remote 方法：`session.prompt/list/state/observeState/control`（经 ISession 门面）、`workspaceFiles.list/read/changes/stat/search` | 官方 DSH Host 自带（DSH Go 拉起的正是它）；网关/SSH 连到别的机器时，那台机器上的 DSH 也要满足版本与 profile 安装 |
+| 必须 | Web 壳的模块表（`window.__ModuleLoader__`）与 slots（`sidebar.right.pane.tab`、`plugins.row.config`、`conversation.user.text.node`、`contextMenus`） | 复用官方 Web 前端 ⇒ 全部可用；其原生 UI 视图不渲染本面板（`review_request` 块仍可见） |
+| 降级 | Host 侧 JS（`index.js` 注册 `review_request`） | 官方 DSH Host 会执行 ⇒ 工具注册。非 DSH 会话（DSH Go 外接的 codex/qwen 等 ACP agent，`lib/agents/hub.js`）里没有 DSH 会话/面板概念，不适用 |
 
-保证措施：Client 代码**只**用上述 Remote 方法与 slots/locale/sessions 契约；不 import `@deepseek-ai/dsh-*` 运行时模块（types-only import 允许）；不依赖任何 Host 侧 JS 插件；不触碰 DSH Go 自有扩展面（hive 等）。版本注意：`engines.dsh = ^0.3.0-rc.4`——DSH Go 各平台捆绑的 DSH 版本可能滞后（其 README 称移动端捆绑 rc.2）；版本不满足时安装会被阻断，属预期保护，应随宿主升级对齐。
+保证措施：Client 代码**只**用上述 Remote 方法与 slots/locale/sessions 契约；不 import `@deepseek-ai/dsh-*` 运行时模块（types-only import 允许）；不依赖任何 Host 侧 JS 插件；不触碰 DSH Go 自有扩展面（hive、`~/.dsh-go`）。版本注意：DSH Go 跟随用户安装的 `dsh`，移动端可能自带较旧版本；不满足时安装被阻断属预期保护，应随宿主升级对齐（不要索取版本豁免）。
 
 ## 10. 测试与验证
 

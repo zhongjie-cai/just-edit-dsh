@@ -35,7 +35,9 @@
 
 ## 兼容
 
-插件的审阅面板全部位于浏览器 Client 模块，只使用标准 Remote 契约（`session.prompt` 含 queue/steer、`workspaceFiles.list/read/changes` 等）与 Web 壳 slots。宿主半区新增的 `review_request` 是**零依赖纯 JS**（不 import 任何包，可安全运行于目录链接安装形态）；在不执行宿主 JS 的宿主（如 dsh-go 直接装载 Web 资产）上，该工具只是不注册，面板功能不受影响。已确认在 [DSH Go](https://github.com/ccch1mneyyy/dsh-go)（内置官方 DSH 运行时的社区客户端）桌面端与官方 Web GUI 上同构可用——本插件即在 DSH Go 承载的开发环境上完成安装。详见仓库 `docs/DESIGN.md` §9。
+插件的审阅面板全部位于浏览器 Client 模块，只使用标准 Remote 契约（`session.prompt` 含 queue/steer、`workspaceFiles.list/read/changes/stat/search` 等）与 Web 壳 slots（右侧栏标签、`tool.call.toolview`、`conversation.user.text.node`、`contextMenus`、`plugins.row.config`）。宿主半区新增的 `review_request` 是**零依赖纯 JS**（不 import 任何包，可安全运行于目录链接安装形态）；在不执行宿主 JS 的环境上，该工具只是不注册，面板功能不受影响。
+
+**DSH Go**（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)，Flutter 社区客户端）经本机核查：它**不内置 DSH**，而是拉起并监管**用户自己安装的 `dsh`**（`dsh web --patch <自己的 hive.yml> --host 127.0.0.1 --port 0 --no-open`，不带 `--profile` ⇒ 默认 profile），其"官方 Web UI"视图里跑的就是官方 Web 前端（自带的只是 DOM 垫片）⇒ 本插件按普通 profile bundle 安装即可在其中加载，无需适配；原生 UI 视图不渲染本面板，但审阅请求块可见可回复。要求：那份 `dsh` 版本落在 `engines.dsh` 内、插件装进该 Host 使用的 profile。安装步骤、12 项验证清单（含各项当前验证状态）、降级矩阵与分发方式见仓库 `docs/DSH-GO.md` 与 `docs/DESIGN.md` §9。
 
 **DSH 0.4.0（`engines.dsh: ^0.4.0-rc.2`）**：两处接口变化已适配——① v0.4.0-alpha.2 起 Workspace Files 六个 RPC 收 `WorkspaceLocation { path(绝对), hostId? }`；② v0.3.0-rc.4 起 Session Controller 移除 `/client/directories`，工作目录改读 `binding(sessionId).session.workingDirectory()`。因此面板内部仍用**工作区相对**身份（列表、面包屑、localStorage 恢复），但每个调用点经 `locationOf({ root, hostId }, rel)` 拼出绝对 location；chat 链接地址里的绝对路径先 `relativizePath(root, path)` 还原为相对身份；root 未知时原样透传。`uiConversation.userText.register` 与 `sidebarRightTabs` 的 `patterns/canOpen/title/guide` 在 0.4.0-rc.2 未变。测试侧：Node 26 自带实验性 `localStorage`（无 `--localstorage-file` 时返回 undefined）会遮蔽 jsdom 实现，`tests/panel-mount.test.ts` 顶部装有内存 Storage 兜底。
 
