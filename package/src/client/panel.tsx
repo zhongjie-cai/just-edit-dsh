@@ -566,16 +566,16 @@ export function ReviewPanel(props: any): React.ReactNode {
           </span>
         )}
         <button type="button" className="je-btn" onClick={() => { store.refreshList(); setShowList(true) }} title={t('list.title')}>☰</button>
-        <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('action.custom')}>⚙</button>
+        <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('settings.title')}>⚙</button>
         {st.current !== undefined && (
           <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.open(st.current as string) }} title={t('doc.reload')}>⟳</button>
         )}
       </div>
 
       {showActions && (
-        <div className="je-listbox" role="group" aria-label={t('action.editTitle')}>
+        <div className="je-listbox" role="group" aria-label={t('settings.title')}>
           <div className="je-listbox-head">
-            <span>{t('action.editTitle')}</span>
+            <span>{t('settings.title')}</span>
             <span className="je-spacer" />
             <button type="button" className="je-btn" onClick={() => setShowActions(false)} aria-label={t('list.close')}>✕</button>
           </div>
@@ -586,6 +586,7 @@ export function ReviewPanel(props: any): React.ReactNode {
             <button type="button" className={`je-seg ${replace ? 'je-seg-on' : ''}`} onClick={() => toggleReplace(true)}>{t('settings.on')}</button>
           </div>
           <div className="je-note">{t('settings.replaceHint')}</div>
+          <div className="je-settings-row"><span className="je-hint">{t('action.editTitle')}</span></div>
           <div className="je-note">{t('action.editHint')}</div>
           {customActions.map(a => (
             <div key={a.id} className="je-action-row">

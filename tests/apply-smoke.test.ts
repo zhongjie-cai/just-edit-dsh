@@ -90,7 +90,7 @@ describe('built client bundle activation', () => {
     // Service dependencies use the dot-vocabulary of the client runner. The
     // navigation face (sidebarRight) and the user-text registry (uiConversation)
     // back the card/chip jumps; both ship wherever the chat sidebar renders.
-    expect(r.inject).toEqual(expect.arrayContaining(['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']))
+    expect(r.inject).toEqual(expect.arrayContaining(['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'contextMenus', 'sessions', 'remote', 'remote.workspaceFiles']))
 
     expect(r.localeNs).toBe('justEditReview')
     expect(r.dictionaries).toBeDefined()

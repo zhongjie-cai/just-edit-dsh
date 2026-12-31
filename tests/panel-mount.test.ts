@@ -84,6 +84,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const prompts: string[] = []
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
+  const menuContribs: any[] = []
   let nav: { revision: number; params?: unknown; address?: string } = { revision: 0 }
   let tabDef: any
   const ctx = {
@@ -95,6 +96,9 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     },
     sidebarRight: {
       openTab: (kind: string, options?: { params?: unknown }) => { openedTabs.push({ kind, params: options?.params }) },
+    },
+    contextMenus: {
+      register: (contribution: any) => { menuContribs.push(contribution); return () => undefined },
     },
     slots: {
       inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
@@ -168,7 +172,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef, menuContribs }
 }
 
 /** Open the list and the only manuscript. */
@@ -504,8 +508,10 @@ describe('panel mount', () => {
       await openDoc(host, t, flush, click)
 
       // Open the editor, add one action, fill it in.
-      const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('action.custom'))!
+      const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('settings.title'))!
       await click(gear)
+      // The same popover carries the file-takeover switch ahead of the actions.
+      expect(host.textContent, 'takeover switch shares the settings popover').toContain(t('settings.replace'))
       const add = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(t('action.add')))!
       await click(add)
       const labelInput = host.querySelector('.je-action-label') as HTMLInputElement
@@ -678,6 +684,21 @@ describe('panel mount', () => {
     expect(tabDef.canOpen('dsh-resource://file/session/s1/home/notes.txt')).toBe(true)
     expect(tabDef.canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
     setReplacePreview(false)
+    await cleanup()
+  })
+
+  it('the file context menu offers the review panel for manuscripts only', async () => {
+    const { cleanup, t, menuContribs, openedTabs } = await mountPanel()
+    const contribution = menuContribs.find(c => c.id === 'just-edit-review')
+    expect(contribution, 'menu contribution registered for file targets').toBeTruthy()
+    expect(contribution.target).toBe('file')
+    // Menu targets carry an absolute path since 0.4.0; the action maps it to the
+    // panel's workspace-relative identity and keeps the line.
+    const actions = contribution.resolve({ sessionId: 's1', path: '/w/novel/ch01.md', line: 5 })
+    expect(actions.map((a: any) => a.label)).toEqual([t('menu.open')])
+    actions[0].run()
+    expect(openedTabs[openedTabs.length - 1]).toEqual({ kind: 'just-edit-review', params: { file: 'novel/ch01.md', line: 5 } })
+    expect(contribution.resolve({ sessionId: 's1', path: '/w/photo.png' })).toEqual([])
     await cleanup()
   })
 

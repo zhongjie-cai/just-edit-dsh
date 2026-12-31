@@ -13,7 +13,7 @@ import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
-import { parseFileResource, isManuscriptPath, basenameOfPath } from './fs.ts'
+import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkingDirectory } from './fs.ts'
 import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
@@ -26,7 +26,7 @@ export const REVIEW_KIND = 'just-edit-review'
 export const REVIEW_TEXT_KEY = 'just-edit-review'
 
 /** Required client services; absent ones keep this plugin inactive. */
-export const inject = ['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']
+export const inject = ['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'contextMenus', 'sessions', 'remote', 'remote.workspaceFiles']
 
 /**
  * Register copy, the tab type, and its body/title entries for the module lifetime.
@@ -85,6 +85,33 @@ export function apply(ctx: any): void {
   // Hand the opener to the module bridge so the keyed in-message chip (which
   // the slot framework renders with only its node) can jump too.
   setReviewOpener(openReviewTab)
+
+  // A context-menu entry on any workspace-file target (file links, file tree,
+  // diffs): 「用审阅面板打开」. It is independent of the takeover flag and the
+  // Shift gesture: an explicit menu choice always routes a manuscript here.
+  ctx.effect(() => {
+    let contextMenus: any
+    try { contextMenus = (ctx as any).contextMenus } catch { return }
+    if (typeof contextMenus?.register !== 'function') return
+    return contextMenus.register({
+      id: 'just-edit-review',
+      target: 'file',
+      order: 60,
+      resolve: (target: { sessionId?: unknown; path?: unknown; line?: unknown }) => {
+        if (typeof target?.path !== 'string' || !isManuscriptPath(target.path)) return []
+        return [{
+          id: 'just-edit-review.open',
+          label: t('menu.open'),
+          run: () => {
+            // Menu targets carry absolute paths since 0.4.0; the panel tracks
+            // manuscripts relative to the Session root.
+            const file = relativizePath(sessionWorkingDirectory(ctx.sessions, target.sessionId), target.path)
+            openReviewTab?.({ file, line: typeof target.line === 'number' ? target.line : undefined })
+          },
+        }]
+      },
+    })
+  })
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,

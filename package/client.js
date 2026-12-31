@@ -104,9 +104,11 @@ var zh = {
   "mode.steerHint": "\u6253\u65AD\u5F53\u524D\u8F6E\uFF0C\u7ACB\u5373\u6CE8\u5165\u672C\u6307\u4EE4",
   "mode.steerIdle": "agent \u5F53\u524D\u7A7A\u95F2\uFF0C\u53D1\u9001\u65F6\u5C06\u9000\u56DE\u6392\u961F",
   "settings.replace": "\u63A5\u7BA1 Markdown / \u6587\u672C\u6587\u4EF6\uFF08\u53D6\u4EE3\u5185\u7F6E\u9884\u89C8\uFF09",
+  "settings.title": "\u5BA1\u9605\u9762\u677F\u8BBE\u7F6E",
   "settings.replaceHint": "\u5F00\u542F\u540E\uFF0C\u5168\u4EA7\u54C1\u7684 .md/.txt \u94FE\u63A5\u90FD\u6539\u5728\u5BA1\u9605\u9762\u677F\u6253\u5F00\uFF1B\u5173\u95ED\u65F6\u4EC5\u6309\u4F4F Shift \u70B9\u51FB .md/.txt \u4F1A\u8FDB\u5BA1\u9605\u9762\u677F\uFF0C\u5176\u4F59\u8D70\u5185\u7F6E\u9884\u89C8\u3002",
   "settings.on": "\u5F00",
   "settings.off": "\u5173",
+  "menu.open": "\u7528\u5BA1\u9605\u9762\u677F\u6253\u5F00",
   "prompt.tag": "\u7A3F\u4EF6\u5BA1\u9605",
   "prompt.file": "\u6587\u4EF6",
   "prompt.lines": "\u7EA6\u7B2C",
@@ -178,9 +180,11 @@ var en = {
   "mode.steerHint": "Interrupt the running turn and inject this instruction now",
   "mode.steerIdle": "The agent is idle; sending falls back to queue",
   "settings.replace": "Take over Markdown / text files (replace the built-in preview)",
+  "settings.title": "Review panel settings",
   "settings.replaceHint": "On: every .md/.txt link opens in the review panel. Off: only Shift+click on a .md/.txt opens it here; other links use the built-in preview.",
   "settings.on": "On",
   "settings.off": "Off",
+  "menu.open": "Open in review panel",
   "prompt.tag": "Manuscript review",
   "prompt.file": "File",
   "prompt.lines": "around lines",
@@ -1692,10 +1696,10 @@ function ReviewPanel(props) {
   }, title: t("list.title") }, "\u2630"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     setShowActions((v) => !v);
     setShowList(false);
-  }, title: t("action.custom") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+  }, title: t("settings.title") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     recordAnchor();
     store.open(st.current);
-  }, title: t("doc.reload") }, "\u27F3")), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("action.editTitle") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("action.editTitle")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
+  }, title: t("doc.reload") }, "\u27F3")), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("settings.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("settings.title")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("action.editTitle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
     "input",
     {
       className: "je-input je-action-label",
@@ -1929,7 +1933,7 @@ function ReviewJumpChip({ node, raw }) {
 var REVIEW_ID = "@local/just-edit-review";
 var REVIEW_KIND = "just-edit-review";
 var REVIEW_TEXT_KEY = "just-edit-review";
-var inject = ["slots", "locale", "uiConversation", "sidebarRight", "sidebarRightTabs", "sessions", "remote", "remote.workspaceFiles"];
+var inject = ["slots", "locale", "uiConversation", "sidebarRight", "sidebarRightTabs", "contextMenus", "sessions", "remote", "remote.workspaceFiles"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "just-edit-review: dictionaries");
   const t = ctx.locale.bind(NS);
@@ -1964,6 +1968,31 @@ function apply(ctx) {
   } catch {
   }
   setReviewOpener(openReviewTab);
+  ctx.effect(() => {
+    let contextMenus;
+    try {
+      contextMenus = ctx.contextMenus;
+    } catch {
+      return;
+    }
+    if (typeof contextMenus?.register !== "function") return;
+    return contextMenus.register({
+      id: "just-edit-review",
+      target: "file",
+      order: 60,
+      resolve: (target) => {
+        if (typeof target?.path !== "string" || !isManuscriptPath(target.path)) return [];
+        return [{
+          id: "just-edit-review.open",
+          label: t("menu.open"),
+          run: () => {
+            const file = relativizePath(sessionWorkingDirectory(ctx.sessions, target.sessionId), target.path);
+            openReviewTab?.({ file, line: typeof target.line === "number" ? target.line : void 0 });
+          }
+        }];
+      }
+    });
+  });
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
     kind: REVIEW_KIND,
