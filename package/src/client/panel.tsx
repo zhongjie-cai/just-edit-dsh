@@ -8,6 +8,7 @@ import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
+import { parseFileResource } from './fs.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
 export interface PanelDeps {
@@ -162,10 +163,14 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [showList, setShowList] = useState(false)
   const listAutoOpened = useRef(false)
 
-  // Navigation from openers outside the panel — today the chat-stream card of
-  // `review_request`: openTab('just-edit-review', { params: { file, line } }).
-  // The revision guard makes each open act once; the jump fires when the
-  // target document has actually rendered.
+  // Navigation from openers outside the panel:
+  //  - the chat card / in-message chip: openTab('just-edit-review', { params:
+  //    { file, line } }) → a page navigation carrying the file in `params`;
+  //  - an ordinary file link (agent body, file tree, diff): openResource on the
+  //    `dsh-resource://file/session/<id>/<abs path>` address → a resource
+  //    navigation whose file lives in the ADDRESS and whose line is in `params`.
+  // The revision guard makes each open act once; the jump fires when the target
+  // document has actually rendered.
   const tabInfo = useTabInfo !== undefined ? useTabInfo() : undefined
   const navSeen = useRef(0)
   const jumpRef = useRef<{ path: string; line: number } | undefined>()
@@ -174,10 +179,13 @@ export function ReviewPanel(props: any): React.ReactNode {
     if (nav === undefined || typeof nav.revision !== 'number' || nav.revision === navSeen.current) return
     navSeen.current = nav.revision
     const params = nav.params as { file?: unknown; line?: unknown } | undefined
-    if (typeof params?.file !== 'string' || params.file === '') return
-    store.open(params.file)
+    const file = typeof params?.file === 'string' && params.file !== ''
+      ? params.file
+      : parseFileResource(nav.address)?.path
+    if (typeof file !== 'string' || file === '') return
+    store.open(file)
     if (typeof params.line === 'number' && Number.isInteger(params.line) && params.line >= 1) {
-      jumpRef.current = { path: params.file, line: params.line }
+      jumpRef.current = { path: file, line: params.line }
     }
   }, [tabInfo])
   useEffect(() => {
@@ -193,7 +201,10 @@ export function ReviewPanel(props: any): React.ReactNode {
       if (s <= jump.line && s > best) { best = s; target = el }
     }
     if (target !== null) {
-      target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      // jsdom (and any host without the API) lacks scrollIntoView; guard it so a
+      // reveal never throws and trips the panel error boundary. The flash class
+      // still marks the target.
+      try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }) } catch { /* no-op: reveal best-effort */ }
       const el = target
       el.classList.add('je-jump-flash')
       setTimeout(() => el.classList.remove('je-jump-flash'), 1600)

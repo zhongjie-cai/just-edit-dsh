@@ -194,6 +194,27 @@ var panel_default = "/* just-edit review panel styles. Classes are prefixed `je-
 
 // package/src/client/fs.ts
 var MANUSCRIPT_EXTENSIONS = ["md", "markdown", "txt"];
+var FILE_RESOURCE_PREFIX = "dsh-resource://file/session/";
+function parseFileResource(address) {
+  if (typeof address !== "string" || !address.startsWith(FILE_RESOURCE_PREFIX)) return void 0;
+  const tail = address.slice(FILE_RESOURCE_PREFIX.length);
+  const slash = tail.indexOf("/");
+  if (slash <= 0) return void 0;
+  const sessionId = tail.slice(0, slash);
+  const encoded = tail.slice(slash + 1);
+  if (encoded === "") return void 0;
+  let path;
+  try {
+    path = decodeURIComponent(encoded);
+  } catch {
+    path = encoded;
+  }
+  return { sessionId, path };
+}
+function basenameOfPath(path) {
+  const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return i === -1 ? path : path.slice(i + 1);
+}
 var MAX_WALK_DEPTH = 12;
 var MAX_WALK_FILES = 2e3;
 function isHiddenName(name) {
@@ -1241,10 +1262,11 @@ function ReviewPanel(props) {
     if (nav === void 0 || typeof nav.revision !== "number" || nav.revision === navSeen.current) return;
     navSeen.current = nav.revision;
     const params = nav.params;
-    if (typeof params?.file !== "string" || params.file === "") return;
-    store.open(params.file);
+    const file = typeof params?.file === "string" && params.file !== "" ? params.file : parseFileResource(nav.address)?.path;
+    if (typeof file !== "string" || file === "") return;
+    store.open(file);
     if (typeof params.line === "number" && Number.isInteger(params.line) && params.line >= 1) {
-      jumpRef.current = { path: params.file, line: params.line };
+      jumpRef.current = { path: file, line: params.line };
     }
   }, [tabInfo]);
   (0, import_react2.useEffect)(() => {
@@ -1263,7 +1285,10 @@ function ReviewPanel(props) {
       }
     }
     if (target !== null) {
-      target.scrollIntoView({ block: "start", behavior: "smooth" });
+      try {
+        target.scrollIntoView({ block: "start", behavior: "smooth" });
+      } catch {
+      }
       const el = target;
       el.classList.add("je-jump-flash");
       setTimeout(() => el.classList.remove("je-jump-flash"), 1600);
@@ -1843,11 +1868,27 @@ function apply(ctx) {
     id: REVIEW_ID,
     kind: REVIEW_KIND,
     priority: "extension",
+    // Claim workspace-file resources so the ordinary file links the agent
+    // writes (and the ones in the file tree / diffs) open in the review panel
+    // instead of the built-in document preview. That preview registers at the
+    // `fallback` band, so an `extension` claiming the same address wins — this
+    // is the designed override point. `canOpen` narrows the takeover to
+    // manuscripts (`.md`/`.markdown`/`.txt`); every other file type drops back
+    // to the preview untouched.
+    patterns: ["dsh-resource://file/[\\s\\S]+"],
+    canOpen: (address) => {
+      const file = parseFileResource(address);
+      return file !== void 0 && isManuscriptPath(file.path);
+    },
     // The tab-chip title. We intentionally do NOT override the
-    // `sidebar.right.pane.tab.title` seat: the seat injects `useTabInfo`/`tab`
+    // `sidebar.right.pane.tab.title` seat: that seat injects `useTabInfo`/`tab`
     // but not `t`, and an overriding component that assumed `t` rendered an
-    // empty chip. Left unregistered, the framework falls back to this thunk.
-    title: () => "just-edit",
+    // empty chip. Left unregistered, the framework falls back to this thunk —
+    // a file resource names its own file, the guide page stays "just-edit".
+    title: (address) => {
+      const file = parseFileResource(address);
+      return file !== void 0 ? basenameOfPath(file.path) : "just-edit";
+    },
     guide: [{
       id: "manuscripts",
       order: 450,

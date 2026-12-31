@@ -13,6 +13,7 @@ import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
+import { parseFileResource, isManuscriptPath, basenameOfPath } from './fs.ts'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
 export const REVIEW_ID = '@local/just-edit-review'
@@ -76,11 +77,27 @@ export function apply(ctx: any): void {
     id: REVIEW_ID,
     kind: REVIEW_KIND,
     priority: 'extension',
+    // Claim workspace-file resources so the ordinary file links the agent
+    // writes (and the ones in the file tree / diffs) open in the review panel
+    // instead of the built-in document preview. That preview registers at the
+    // `fallback` band, so an `extension` claiming the same address wins — this
+    // is the designed override point. `canOpen` narrows the takeover to
+    // manuscripts (`.md`/`.markdown`/`.txt`); every other file type drops back
+    // to the preview untouched.
+    patterns: ['dsh-resource://file/[\\s\\S]+'],
+    canOpen: (address: string) => {
+      const file = parseFileResource(address)
+      return file !== undefined && isManuscriptPath(file.path)
+    },
     // The tab-chip title. We intentionally do NOT override the
-    // `sidebar.right.pane.tab.title` seat: the seat injects `useTabInfo`/`tab`
+    // `sidebar.right.pane.tab.title` seat: that seat injects `useTabInfo`/`tab`
     // but not `t`, and an overriding component that assumed `t` rendered an
-    // empty chip. Left unregistered, the framework falls back to this thunk.
-    title: () => 'just-edit',
+    // empty chip. Left unregistered, the framework falls back to this thunk —
+    // a file resource names its own file, the guide page stays "just-edit".
+    title: (address: string) => {
+      const file = parseFileResource(address)
+      return file !== undefined ? basenameOfPath(file.path) : 'just-edit'
+    },
     guide: [{
       id: 'manuscripts',
       order: 450,

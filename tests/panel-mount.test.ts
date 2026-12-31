@@ -61,7 +61,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const prompts: string[] = []
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
-  let nav: { revision: number; params?: unknown } = { revision: 0 }
+  let nav: { revision: number; params?: unknown; address?: string } = { revision: 0 }
   const ctx = {
     effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
     locale: { register: () => undefined, bind: () => t },
@@ -118,7 +118,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const setSession = (s: unknown): void => { sessionSnap = s }
   // Fake of the slot-owned tab-info hook (same contract posture as useSession).
   const useTabInfo = () => ({ tab: { navigation: nav } })
-  const setNav = (n: { revision: number; params?: unknown }): void => { nav = n }
+  const setNav = (n: { revision: number; params?: unknown; address?: string }): void => { nav = n }
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
 
   await act(async () => {
@@ -586,6 +586,24 @@ describe('panel mount', () => {
 
     expect(host.querySelector('h1')?.textContent).toBe('第一章')
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    await cleanup()
+  })
+
+  it('a resource navigation (ordinary file link) opens from the address and reveals the line', async () => {
+    const { host, t, flush, cleanup, click, setNav } = await mountPanel()
+    expect(host.textContent).toContain(t('doc.notSelected'))
+
+    // openResource('dsh-resource://file/session/<id>/<path>', { params:{line} }) —
+    // the file lives in the address, the line in params; revision bumps.
+    setNav({ revision: 1, address: 'dsh-resource://file/session/s1/novel/ch01.md', params: { line: 3 } })
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+
+    expect(host.querySelector('h1')?.textContent).toBe('第一章')
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    // The line-3 target block was revealed and flashed.
+    expect(host.querySelector('.je-jump-flash')).not.toBeNull()
     await cleanup()
   })
 

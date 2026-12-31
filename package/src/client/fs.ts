@@ -39,6 +39,36 @@ export interface DocumentText {
 /** Extensions treated as manuscripts. v1.1 adds plain `.txt` (REQUIREMENTS Q5 resolved). */
 export const MANUSCRIPT_EXTENSIONS = ['md', 'markdown', 'txt']
 
+/**
+ * The address the chat/preview layers open a workspace file under:
+ * `dsh-resource://file/session/<sessionId>/<absolute path>`. The path segment is
+ * percent-encoded. We parse it locally (no external util) so the client bundle
+ * gains no new module-loader dependency, and a malformed address is simply "not
+ * a file resource" rather than a throw.
+ */
+const FILE_RESOURCE_PREFIX = 'dsh-resource://file/session/'
+
+/** The session and (absolute) path one file-resource address names; else undefined. */
+export function parseFileResource(address: unknown): { sessionId: string; path: string } | undefined {
+  if (typeof address !== 'string' || !address.startsWith(FILE_RESOURCE_PREFIX)) return undefined
+  const tail = address.slice(FILE_RESOURCE_PREFIX.length)
+  const slash = tail.indexOf('/')
+  if (slash <= 0) return undefined
+  const sessionId = tail.slice(0, slash)
+  const encoded = tail.slice(slash + 1)
+  if (encoded === '') return undefined
+  let path: string
+  try { path = decodeURIComponent(encoded) } catch { path = encoded }
+  return { sessionId, path }
+}
+
+/** The last path segment, tolerant of `/` and Windows `\` separators. */
+export function basenameOfPath(path: string): string {
+  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return i === -1 ? path : path.slice(i + 1)
+}
+
+
 export const MAX_WALK_DEPTH = 12
 export const MAX_WALK_FILES = 2000
 
