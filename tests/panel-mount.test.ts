@@ -56,6 +56,8 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
 
   let Panel: ((props: any) => any) | undefined
   let ReviewCard: ((props: any) => any) | undefined
+  let JumpChip: ((props: any) => any) | undefined
+  const rules: Array<{ id: string; order: number; match: (text: string, from: number) => any }> = []
   const prompts: string[] = []
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
@@ -64,6 +66,9 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
     locale: { register: () => undefined, bind: () => t },
     sidebarRightTabs: { register: () => () => undefined },
+    uiConversation: {
+      userText: { register: (rule: any) => { rules.push(rule); return () => undefined } },
+    },
     sidebarRight: {
       openTab: (kind: string, options?: { params?: unknown }) => { openedTabs.push({ kind, params: options?.params }) },
     },
@@ -72,6 +77,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
       register: (options: any, component: any) => {
         if (options.name === 'sidebar.right.pane.tab') Panel = component
         if (options.name === 'tool.call.toolview' && options.key === 'review_request') ReviewCard = component
+        if (options.name === 'conversation.user.text.node' && options.key === 'just-edit-review') JumpChip = component
         return () => undefined
       },
     },
@@ -126,13 +132,16 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const cleanup = async (): Promise<void> => {
     await act(async () => { root.unmount() })
     host.remove()
-    // Isolation: the store persists last-opened per session in localStorage.
+    // Isolation: the store persists last-opened per session in localStorage,
+    // and the jump bridge holds the opener for this activation.
+    const { setReviewOpener } = await import('../package/src/client/jump.ts')
+    setReviewOpener(undefined)
     localStorage.clear()
   }
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, openedTabs }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs }
 }
 
 /** Open the list and the only manuscript. */
@@ -602,6 +611,68 @@ describe('panel mount', () => {
 
     await act(async () => { root2.unmount() })
     host2.remove()
+    await cleanup()
+  })
+
+  it('the user-text rule turns a panel-sent review header into a jump node', async () => {
+    const { t, cleanup, rules } = await mountPanel()
+    const rule = rules.find(r => r.id === 'just-edit-review')
+    expect(rule, 'user-text rule registered').toBeDefined()
+
+    // Build a real message the panel would send, so header wording matches.
+    const { buildReviewMessage } = await import('../package/src/client/prompt.ts')
+    const copy = {
+      tag: t('prompt.tag'), file: t('prompt.file'), lines: t('prompt.lines'),
+      instruction: 'instr', quoteStart: '«', quoteEnd: '»',
+      descriptionLabel: 'desc', emptyDescription: '', constraints: { adjust: 'c' },
+    }
+    const text = buildReviewMessage({
+      action: { id: 'modify', labelKey: 'action.modify', label: '修改' }, actionLabel: '修改',
+      path: 'README.md', startLine: 1, endLine: 53, selection: 'the body', description: 'note', copy,
+    })
+    const headerEnd = text.indexOf('\n')
+
+    const node = rule!.match(text, 0)
+    expect(node.id).toBe('just-edit-review')
+    expect(node.start).toBe(0)
+    expect(node.end).toBe(headerEnd)
+    expect(node.data).toEqual({ file: 'README.md', line: 1, end: 53 })
+
+    // The rule only claims a span at a real header start, never mid-text.
+    expect(rule!.match(text, 1)).toBeUndefined()
+    expect(rule!.match('just some other 【稿件审阅 · 修改】message', 0)).toBeUndefined()
+
+    // A header with no line range still yields the file (jump to the top).
+    const noRange = buildReviewMessage({
+      action: { id: 'delete', labelKey: 'action.delete', label: '删除' }, actionLabel: '删除',
+      path: 'novel/ch01.md', selection: 'x', description: '', copy,
+    })
+    expect(rule!.match(noRange, 0).data).toEqual({ file: 'novel/ch01.md', line: undefined, end: undefined })
+    await cleanup()
+  })
+
+  it('the in-message jump chip navigates the panel to its passage', async () => {
+    const { t, cleanup, act, click, JumpChip, rules, openedTabs } = await mountPanel()
+    expect(JumpChip, 'keyed jump-chip component registered').toBeDefined()
+    const rule = rules.find(r => r.id === 'just-edit-review')!
+
+    const node = rule.match('【稿件审阅 · 修改】文件：README.md（约第 1–53）\n请审阅…', 0)
+    const raw = '【稿件审阅 · 修改】文件：README.md（约第 1–53）'
+
+    const host3 = document.createElement('div')
+    document.body.appendChild(host3)
+    const { createRoot } = await import('react-dom/client')
+    const root4 = createRoot(host3)
+    await act(async () => { root4.render(React.createElement(JumpChip as any, { node, raw })) })
+
+    const chip = host3.querySelector('.je-jumpchip') as HTMLButtonElement
+    expect(chip, 'chip renders the raw header inline').not.toBeNull()
+    expect(chip.textContent).toBe(raw)
+    await click(chip)
+    expect(openedTabs).toEqual([{ kind: 'just-edit-review', params: { file: 'README.md', line: 1, end: 53 } }])
+
+    await act(async () => { root4.unmount() })
+    host3.remove()
     await cleanup()
   })
 })

@@ -567,6 +567,30 @@
   text-decoration: underline dotted;
 }
 
+/* The review-request header rendered inline in the user's own message: same
+   words, but the whole span is a button that jumps to the passage. */
+.je-jumpchip {
+  border: none;
+  background: var(--dsw-alias-primary-bg-color, rgba(36, 123, 191, 0.12));
+  color: var(--dsw-alias-link-color, #247bbf);
+  font: inherit;
+  padding: 1px 8px;
+  margin: 0 2px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.je-jumpchip:hover:not(:disabled) {
+  text-decoration: underline dotted;
+}
+
+.je-jumpchip:disabled {
+  cursor: default;
+  color: var(--dsw-alias-text-color-secondary, #8b98a9);
+  background: transparent;
+}
+
 .je-reviewcard-note {
   margin: 6px 0 0;
   white-space: pre-wrap;

@@ -12,6 +12,8 @@ import { NS, zh, en } from './locales.ts'
 import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewTitle } from './title.tsx'
 import { ReviewRequestCard } from './review-card.tsx'
+import { ReviewJumpChip } from './review-jump.tsx'
+import { setReviewOpener, type JumpTarget } from './jump.ts'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
 export const REVIEW_ID = '@local/just-edit-review'
@@ -19,8 +21,11 @@ export const REVIEW_ID = '@local/just-edit-review'
 /** Kind discriminator for tabs of this type (page type: opened from the guide). */
 export const REVIEW_KIND = 'just-edit-review'
 
+/** Node id the user-text rule emits for a review-request header; also its keyed-slot key. */
+export const REVIEW_TEXT_KEY = 'just-edit-review'
+
 /** Required client services; absent ones keep this plugin inactive. */
-export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']
+export const inject = ['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']
 
 /**
  * Register copy, the tab type, and its body/title entries for the module lifetime.
@@ -64,6 +69,9 @@ export function apply(ctx: any): void {
     // Right Sidebar absent despite the inject list; the review card falls back
     // to the generic editor open.
   }
+  // Hand the opener to the module bridge so the keyed in-message chip (which
+  // the slot framework renders with only its node) can jump too.
+  setReviewOpener(openReviewTab)
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
@@ -93,4 +101,51 @@ export function apply(ctx: any): void {
   ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
     name: 'tool.call.toolview', key: 'review_request', locale: NS,
   }, (props: any) => createElement(ReviewRequestCard, { ...props, openReview: openReviewTab }))), 'just-edit-review: review card')
+
+  // Turn the header line of a review-request message the panel sent into a
+  // clickable node (key `REVIEW_TEXT_KEY`), so the message itself jumps to the
+  // passage — the counterpart of the chat-tool review card. The header is
+  //   【<tag> · <action>】<fileLabel>：<path>（<linesLabel> N[–M]）
+  // We anchor on the configured tag (already the panel's own filter) and read
+  // the path after the first full-width colon and the line numbers out of the
+  // full-width parentheses, so localized labels between them do not matter.
+  ctx.effect(() => {
+    const marker = `【${t('prompt.tag')} · `
+    const rule = {
+      id: REVIEW_TEXT_KEY,
+      order: 50,
+      match: (text: string, from: number): any => {
+        if (!text.startsWith(marker, from)) return undefined
+        const lineEnd = text.indexOf('\n', from)
+        const stop = lineEnd === -1 ? text.length : lineEnd
+        const line = text.slice(from, stop)
+        const colon = line.indexOf('：')
+        if (colon === -1) return undefined
+        const after = line.slice(colon + 1)
+        const openParen = after.indexOf('（')
+        const file = (openParen === -1 ? after : after.slice(0, openParen)).trim()
+        if (file.length === 0) return undefined
+        let line1: number | undefined
+        let line2: number | undefined
+        if (openParen !== -1) {
+          const nums = after.slice(openParen).match(/\d+/g)
+          if (nums !== null && nums.length > 0) {
+            line1 = Number.parseInt(nums[0], 10)
+            if (nums.length > 1) line2 = Number.parseInt(nums[1], 10)
+          }
+        }
+        return { id: REVIEW_TEXT_KEY, start: from, end: stop, data: { file, line: line1, end: line2 } }
+      },
+    }
+    const registry: any = (ctx as any).uiConversation?.userText
+    if (typeof registry?.register !== 'function') return
+    return registry.register(rule)
+  }, 'just-edit-review: user-text rule')
+
+  // Render the rule's node as an inline jump chip. Kept independent of the rule
+  // so activation order never matters; the keyed slot is simply unused until a
+  // matching header appears.
+  ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({
+    name: 'conversation.user.text.node', key: REVIEW_TEXT_KEY, locale: NS,
+  }, ReviewJumpChip)), 'just-edit-review: in-message jump chip')
 }
