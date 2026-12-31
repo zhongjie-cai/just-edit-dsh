@@ -19,6 +19,8 @@ export interface PanelState {
   listTruncated: boolean
   listErrors: number
   listError?: string
+  /** Directories the in-flight walk has listed (drives the "扫描中" affordance). */
+  listDirs: number
   /** Per-directory failure notes ("dir: code") from the last walk, capped. */
   listErrorDetails?: string[]
   /** Workspace-relative path of the open document. */
@@ -58,6 +60,8 @@ export interface StoreHandle {
   getSnapshot: () => PanelState
   subscribe: (listener: () => void) => () => void
   refreshList: () => void
+  /** Stop the in-flight listing walk, keeping whatever was found. */
+  cancelList: () => void
   open: (path: string, options?: { hostId?: string }) => void
   retry: () => void
   saveScroll: (top: number) => void
@@ -69,6 +73,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
   let state: PanelState = {
     listStatus: 'loading', files: [], listTruncated: false, listErrors: 0,
     listErrorDetails: [],
+    listDirs: 0,
     docStatus: 'none', blocks: [], changedRanges: [], watching: false,
   }
   const listeners = new Set<() => void>()
@@ -95,9 +100,14 @@ export function createStore(deps: StoreDeps): StoreHandle {
     listAbort?.abort()
     listAbort = new AbortController()
     if (disposed) return
-    if (state.listStatus !== 'ready') publish({ listStatus: 'loading' })
+    if (state.listStatus !== 'ready') publish({ listStatus: 'loading', listDirs: 0 })
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal)
+      // Publish as the walk goes: a remote client pays one round trip per
+      // directory, so waiting for the whole tree would look like a hang.
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal, (progress) => {
+        if (run !== listRun || disposed) return
+        publish({ files: progress.files.slice(), listDirs: progress.dirs, listTruncated: progress.truncated })
+      })
       if (run !== listRun || disposed) return
       publish({
         listStatus: 'ready',
@@ -276,6 +286,12 @@ export function createStore(deps: StoreDeps): StoreHandle {
     getSnapshot: () => state,
     subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
     refreshList: () => { void runList() },
+    cancelList: () => {
+      // Bump the run guard first: the walk's final publish must not land.
+      listRun++
+      listAbort?.abort()
+      if (!disposed) publish({ listStatus: 'ready', listTruncated: true })
+    },
     open: (path, options) => { void openDoc(path, false, undefined, options?.hostId) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },
     saveScroll,

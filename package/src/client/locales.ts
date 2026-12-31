@@ -17,6 +17,8 @@ export const zh: Record<string, string> = {
 
   'list.title': '稿件列表',
   'list.loading': '正在列举稿件…',
+  'list.scanning': '已扫描 {n} 个目录，继续中…',
+  'list.cancel': '停止扫描',
   'list.empty': '工作目录下没有找到稿件（Markdown / txt）。',
   'list.error': '列举失败。',
   'list.retry': '重试',
@@ -102,6 +104,8 @@ export const en: Record<string, string> = {
 
   'list.title': 'Manuscripts',
   'list.loading': 'Listing manuscripts…',
+  'list.scanning': 'Scanned {n} directories, still walking…',
+  'list.cancel': 'Stop scanning',
   'list.empty': 'No manuscripts (Markdown / txt) in the working directory.',
   'list.error': 'Failed to list manuscripts.',
   'list.retry': 'Retry',

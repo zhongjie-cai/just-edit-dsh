@@ -2,6 +2,11 @@
 
 本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
 
+## 0.8.3 — 2026-12-31
+- **修复慢 wire 下列表"卡在正在列举稿件"**：列举改为**边爬边出结果**（每个目录返回即更新列表，显示"已扫描 N 个目录…"），并新增**「停止扫描」**（保留已发现条目）。
+- **剪掉重目录**：`node_modules`、`dist`、`build`、`out`、`target`、`coverage`、`vendor`、`__pycache__`、`.venv`/`venv`、`.next`/`.nuxt`/`.cache`/`.turbo`/`.pnpm-store`/`.gradle`/`.m2`/`.parcel-cache` 等不再进入队列（远程客户端每个目录都是一次往返，手机浏览器上这正是分钟级卡顿的主因）。
+- **列举调用封顶** `MAX_WALK_CALLS = 240`：到量即停并标记"列表已被截断"，不会无限爬。
+
 ## 0.8.2 — 2026-12-31
 - **DSH Go 手机适配兼容**：行内跳转芯片声明 `data-dsh-adapt="off"`，退出 DSH Go 在 `pointer: coarse` 下对 main 内控件强制的 44×44 触点（会破坏它在文字行里的排版）；审阅卡片的按钮保留适配。文档记录抽屉布局下右侧栏改走 drawer 开关。
 - 文档补充运行时实证：宿主 `Config.listConfigs` 有条目、客户端 `plugins.row.config` 插槽 occupant `active: true`、DSH Go 复用外部 `dsh web` 实例、令牌只随 launch URL 分发（本机无 `~/.dsh/web.token`）。

@@ -61,6 +61,8 @@ var zh = {
   "watch.off": "\u81EA\u52A8\u8DDF\u8FDB\u5DF2\u6682\u505C\uFF08\u6B63\u5728\u91CD\u8FDE\uFF09",
   "list.title": "\u7A3F\u4EF6\u5217\u8868",
   "list.loading": "\u6B63\u5728\u5217\u4E3E\u7A3F\u4EF6\u2026",
+  "list.scanning": "\u5DF2\u626B\u63CF {n} \u4E2A\u76EE\u5F55\uFF0C\u7EE7\u7EED\u4E2D\u2026",
+  "list.cancel": "\u505C\u6B62\u626B\u63CF",
   "list.empty": "\u5DE5\u4F5C\u76EE\u5F55\u4E0B\u6CA1\u6709\u627E\u5230\u7A3F\u4EF6\uFF08Markdown / txt\uFF09\u3002",
   "list.error": "\u5217\u4E3E\u5931\u8D25\u3002",
   "list.retry": "\u91CD\u8BD5",
@@ -138,6 +140,8 @@ var en = {
   "watch.off": "Auto-follow paused (reconnecting)",
   "list.title": "Manuscripts",
   "list.loading": "Listing manuscripts\u2026",
+  "list.scanning": "Scanned {n} directories, still walking\u2026",
+  "list.cancel": "Stop scanning",
   "list.empty": "No manuscripts (Markdown / txt) in the working directory.",
   "list.error": "Failed to list manuscripts.",
   "list.retry": "Retry",
@@ -327,6 +331,29 @@ function absoluteUnder(root, path) {
 }
 var MAX_WALK_DEPTH = 12;
 var MAX_WALK_FILES = 2e3;
+var SKIP_DIRECTORY_NAMES = [
+  "node_modules",
+  "bower_components",
+  "dist",
+  "build",
+  "out",
+  "target",
+  "coverage",
+  "vendor",
+  "__pycache__",
+  ".venv",
+  "venv",
+  ".next",
+  ".nuxt",
+  ".cache",
+  ".turbo",
+  ".pnpm-store",
+  ".gradle",
+  ".m2",
+  "Caches",
+  ".parcel-cache"
+];
+var MAX_WALK_CALLS = 240;
 function isHiddenName(name) {
   return name.startsWith(".");
 }
@@ -335,14 +362,24 @@ function isManuscriptPath(path, extensions = MANUSCRIPT_EXTENSIONS) {
   if (dot < 0) return false;
   return extensions.includes(path.slice(dot + 1).toLowerCase());
 }
-async function walkManuscripts(remote, sessionId, workspace, signal) {
+async function walkManuscripts(remote, sessionId, workspace, signal, onProgress) {
   const files = [];
   const errors = [];
   let truncated = false;
+  let dirs = 0;
   const queue = [{ dir: "", depth: 0 }];
   while (queue.length > 0) {
-    if (signal.aborted) break;
+    if (signal.aborted) {
+      truncated = true;
+      break;
+    }
+    if (dirs >= MAX_WALK_CALLS) {
+      truncated = true;
+      errors.push(`listings: cap ${MAX_WALK_CALLS}`);
+      break;
+    }
     const { dir, depth } = queue.shift();
+    dirs += 1;
     const result = await remote.list(sessionId, locationOf(workspace, dir), signal);
     if (!result.ok) {
       if (result.error.code !== "workspace-file/not-found") errors.push(`${dir || "/"}: ${result.error.code}`);
@@ -352,6 +389,7 @@ async function walkManuscripts(remote, sessionId, workspace, signal) {
     const listed = result.value.path.replace(/\/+$/, "");
     for (const entry of result.value.entries) {
       if (isHiddenName(entry.name)) continue;
+      if (entry.type === "directory" && SKIP_DIRECTORY_NAMES.includes(entry.name)) continue;
       const child = listed === "" ? entry.name : `${listed}/${entry.name}`;
       if (entry.type === "directory") {
         if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 });
@@ -364,6 +402,7 @@ async function walkManuscripts(remote, sessionId, workspace, signal) {
         files.push({ path: child, size: entry.size });
       }
     }
+    onProgress?.({ files, dirs, truncated });
   }
   files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return { files, truncated, errors };
@@ -1034,6 +1073,7 @@ function createStore(deps) {
     listTruncated: false,
     listErrors: 0,
     listErrorDetails: [],
+    listDirs: 0,
     docStatus: "none",
     blocks: [],
     changedRanges: [],
@@ -1058,9 +1098,12 @@ function createStore(deps) {
     listAbort?.abort();
     listAbort = new AbortController();
     if (disposed) return;
-    if (state.listStatus !== "ready") publish({ listStatus: "loading" });
+    if (state.listStatus !== "ready") publish({ listStatus: "loading", listDirs: 0 });
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal);
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal, (progress) => {
+        if (run !== listRun || disposed) return;
+        publish({ files: progress.files.slice(), listDirs: progress.dirs, listTruncated: progress.truncated });
+      });
       if (run !== listRun || disposed) return;
       publish({
         listStatus: "ready",
@@ -1236,6 +1279,11 @@ function createStore(deps) {
     },
     refreshList: () => {
       void runList();
+    },
+    cancelList: () => {
+      listRun++;
+      listAbort?.abort();
+      if (!disposed) publish({ listStatus: "ready", listTruncated: true });
     },
     open: (path, options) => {
       void openDoc(path, false, void 0, options?.hostId);
@@ -1939,7 +1987,7 @@ function ReviewPanel(props) {
       "aria-label": t("list.search"),
       onChange: (e) => setListQuery(e.target.value)
     }
-  ), listQuery.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, shownFiles.length, "/", st.files.length), st.listTruncated && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, "\xB7 ", t("list.truncated")), st.listErrors > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note", title: (st.listErrorDetails ?? []).join("\n") }, "\xB7 ", t("list.partialErrors").replace("{n}", String(st.listErrors))), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(false), "aria-label": t("list.close") }, "\u2715")), st.listStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.loading")), st.listStatus === "error" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.error"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry"))), st.listStatus === "ready" && st.files.length === 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.empty"), (st.listErrorDetails ?? []).length > 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note je-empty-detail" }, st.listErrorDetails.map((d) => /* @__PURE__ */ import_react2.default.createElement("div", { key: d }, d)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry")))), /* @__PURE__ */ import_react2.default.createElement("ul", { className: "je-files" }, listQuery.trim() !== "" && shownFiles.length === 0 && /* @__PURE__ */ import_react2.default.createElement("li", null, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.searchEmpty"))), shownFiles.map((f) => /* @__PURE__ */ import_react2.default.createElement("li", { key: f.path }, /* @__PURE__ */ import_react2.default.createElement(
+  ), listQuery.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, shownFiles.length, "/", st.files.length), st.listTruncated && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, "\xB7 ", t("list.truncated")), st.listErrors > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note", title: (st.listErrorDetails ?? []).join("\n") }, "\xB7 ", t("list.partialErrors").replace("{n}", String(st.listErrors))), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(false), "aria-label": t("list.close") }, "\u2715")), st.listStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, st.files.length > 0 ? t("list.scanning").replace("{n}", String(st.listDirs)) : t("list.loading"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.cancelList() }, t("list.cancel"))), st.listStatus === "error" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.error"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry"))), st.listStatus === "ready" && st.files.length === 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.empty"), (st.listErrorDetails ?? []).length > 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note je-empty-detail" }, st.listErrorDetails.map((d) => /* @__PURE__ */ import_react2.default.createElement("div", { key: d }, d)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry")))), /* @__PURE__ */ import_react2.default.createElement("ul", { className: "je-files" }, listQuery.trim() !== "" && shownFiles.length === 0 && /* @__PURE__ */ import_react2.default.createElement("li", null, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.searchEmpty"))), shownFiles.map((f) => /* @__PURE__ */ import_react2.default.createElement("li", { key: f.path }, /* @__PURE__ */ import_react2.default.createElement(
     "button",
     {
       type: "button",

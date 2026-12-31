@@ -853,6 +853,40 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('streams partial listings and can stop a slow walk', async () => {
+    // A slow wire: the root answers, then a subdirectory never does until the
+    // user stops the walk. The panel must show what it has, not sit on "listing".
+    const remote = {
+      async list(_s: unknown, location: { path: string }, signal?: AbortSignal) {
+        if (location.path === '/w') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }, { name: 'README.md', type: 'file' as const }], truncated: false } }
+        return new Promise(resolve => {
+          signal?.addEventListener('abort', () => resolve({ ok: false, error: { code: 'aborted', message: 'aborted' } }))
+        })
+      },
+      async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _l: { path: string }, signal?: AbortSignal) {
+        return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
+      },
+    }
+    const { host, t, flush, cleanup, click } = await mountPanel(remote as never)
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+
+    // The first directory landed: the entry is listed while the walk continues.
+    expect(Array.from(host.querySelectorAll('button')).some(b => b.textContent?.includes('README.md')), 'partial entry shown').toBe(true)
+    expect(host.textContent, 'scanning progress shown').toContain(t('list.scanning').replace('{n}', '1'))
+
+    const stop = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('list.cancel'))!
+    await click(stop)
+    await flush()
+    expect(host.textContent).not.toContain(t('list.scanning'))
+    expect(Array.from(host.querySelectorAll('button')).some(b => b.textContent?.includes('README.md')), 'found entries survive the stop').toBe(true)
+    await cleanup()
+  })
+
   it('survives a host with no right Sidebar: card + panel still register, the card falls back to the editor', async () => {
     // The Cordis context throws when `apply` reads ctx.sidebarRight here. This
     // once aborted the whole activation and silently killed the review card.

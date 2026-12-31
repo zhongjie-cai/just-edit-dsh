@@ -4,7 +4,7 @@ import { headingAnchors, headingSlug } from '../package/src/client/markdown/rend
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress, MAX_WALK_CALLS } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -205,6 +205,29 @@ describe('workspace walk', () => {
     const listing = await walkManuscripts(remote, 's', { root: ROOT }, new AbortController().signal)
     expect(listing.files.map(f => f.path)).toEqual(['README.md', 'novel/ch01.md', 'novel/draft.markdown', 'novel/sub/notes.MD'])
     expect(listing.truncated).toBe(false)
+  })
+
+  it('prunes dependency/build directories so a remote walk stays cheap', async () => {
+    const remote = makeRemote({
+      '/w': [{ name: 'docs', type: 'directory' }, { name: 'node_modules', type: 'directory' }, { name: 'dist', type: 'directory' }],
+      '/w/docs': [{ name: 'guide.md', type: 'file' }],
+      '/w/node_modules/pkg': [{ name: 'readme.md', type: 'file' }],
+      '/w/dist': [{ name: 'notes.md', type: 'file' }],
+    })
+    const seen: string[] = []
+    const listing = await walkManuscripts(remote, 's', { root: ROOT }, new AbortController().signal, p => seen.push(String(p.dirs)))
+    expect(listing.files.map(f => f.path)).toEqual(['docs/guide.md'])
+    // Only the root and docs were listed — the pruned trees never cost a round trip.
+    expect(Number(seen.at(-1))).toBe(2)
+  })
+
+  it('caps the number of listings and reports the walk as truncated', async () => {
+    // A fan-out wider than the cap: the walk must stop, not hang.
+    const wide = Array.from({ length: MAX_WALK_CALLS + 20 }, (_, i) => ({ name: `d${i}`, type: 'directory' as const }))
+    const remote = makeRemote({ '/w': wide })
+    const listing = await walkManuscripts(remote, 's', { root: ROOT }, new AbortController().signal)
+    expect(listing.truncated, 'the cap stops the walk').toBe(true)
+    expect(listing.errors).toContain(`listings: cap ${MAX_WALK_CALLS}`)
   })
 
   it('extension test is case-insensitive', () => {

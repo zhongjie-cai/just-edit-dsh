@@ -711,7 +711,14 @@ export function ReviewPanel(props: any): React.ReactNode {
             <span className="je-spacer" />
             <button type="button" className="je-btn" onClick={() => setShowList(false)} aria-label={t('list.close')}>✕</button>
           </div>
-          {st.listStatus === 'loading' && <div className="je-msg">{t('list.loading')}</div>}
+          {st.listStatus === 'loading' && (
+            <div className="je-msg">
+              {st.files.length > 0
+                ? t('list.scanning').replace('{n}', String(st.listDirs))
+                : t('list.loading')}
+              <button type="button" className="je-btn" onClick={() => store.cancelList()}>{t('list.cancel')}</button>
+            </div>
+          )}
           {st.listStatus === 'error' && (
             <div className="je-msg">{t('list.error')}
               <button type="button" className="je-btn" onClick={() => store.retry()}>{t('list.retry')}</button>

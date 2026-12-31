@@ -230,6 +230,21 @@ export const MAX_WALK_DEPTH = 12
 export const MAX_WALK_FILES = 2000
 
 /**
+ * Each `list` is a wire round trip. A remote client (phone browser, another
+ * machine) pays that latency per directory, so a workspace full of build or
+ * dependency trees would crawl for minutes. Directories below are pruned, and
+ * the walk stops after MAX_WALK_CALLS listings and reports the result as
+ * truncated instead of hanging the panel.
+ */
+export const SKIP_DIRECTORY_NAMES = [
+  'node_modules', 'bower_components', 'dist', 'build', 'out', 'target', 'coverage',
+  'vendor', '__pycache__', '.venv', 'venv', '.next', '.nuxt', '.cache', '.turbo',
+  '.pnpm-store', '.gradle', '.m2', 'Caches', '.parcel-cache',
+]
+
+export const MAX_WALK_CALLS = 240
+
+/**
  * Remote face narrowed to what this module uses (generated client shape).
  * Since 0.4.0 the second argument of every call is a `WorkspaceLocation`:
  * an absolute `path` (relative only for `readBytes` next to an absolute
@@ -260,23 +275,34 @@ export function isManuscriptPath(path: string, extensions: readonly string[] = M
 
 /**
  * Walk the session workspace from the root and collect manuscripts.
- * Skips dot-directories and dot-files, caps depth and file count, and keeps
- * going past directories it cannot list.
+ * Skips dot-entries, dependency/build directories, and caps depth, file count,
+ * and the number of listings; keeps going past directories it cannot read.
  * @param remote - the workspaceFiles remote face.
  * @param sessionId - the scoped session identity.
  * @param workspace - the Session's absolute root and execution host.
  * @param signal - cancellation for the whole walk.
+ * @param onProgress - called after each directory, with the entries found so
+ *   far, so a slow remote walk can render progressively instead of waiting.
  * @returns sorted files plus truncation and error notes.
  */
-export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, workspace: WorkspaceRef | undefined, signal: AbortSignal): Promise<Listing> {
+export async function walkManuscripts(
+  remote: FilesRemote,
+  sessionId: unknown,
+  workspace: WorkspaceRef | undefined,
+  signal: AbortSignal,
+  onProgress?: (progress: { files: readonly ManuscriptEntry[]; dirs: number; truncated: boolean }) => void,
+): Promise<Listing> {
   const files: ManuscriptEntry[] = []
   const errors: string[] = []
   let truncated = false
+  let dirs = 0
   // Queue of (dir, depth). Root is the empty workspace path.
   const queue: { dir: string; depth: number }[] = [{ dir: '', depth: 0 }]
   while (queue.length > 0) {
-    if (signal.aborted) break
+    if (signal.aborted) { truncated = true; break }
+    if (dirs >= MAX_WALK_CALLS) { truncated = true; errors.push(`listings: cap ${MAX_WALK_CALLS}`); break }
     const { dir, depth } = queue.shift() as { dir: string; depth: number }
+    dirs += 1
     // 0.4.0 lists by absolute location; the empty relative path names the root.
     const result = await remote.list(sessionId, locationOf(workspace, dir), signal)
     if (!result.ok) {
@@ -290,6 +316,7 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, w
     const listed = result.value.path.replace(/\/+$/, '')
     for (const entry of result.value.entries) {
       if (isHiddenName(entry.name)) continue
+      if (entry.type === 'directory' && SKIP_DIRECTORY_NAMES.includes(entry.name)) continue
       const child = listed === '' ? entry.name : `${listed}/${entry.name}`
       if (entry.type === 'directory') {
         if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 })
@@ -299,6 +326,7 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, w
         files.push({ path: child, size: entry.size })
       }
     }
+    onProgress?.({ files, dirs, truncated })
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return { files, truncated, errors }
