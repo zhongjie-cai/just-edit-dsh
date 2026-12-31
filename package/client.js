@@ -715,6 +715,64 @@ function findFrontmatter(lines) {
   return void 0;
 }
 
+// package/src/client/markdown/diff.ts
+var LCS_CELL_LIMIT = 4e6;
+function changedLineRanges(before, after) {
+  let lo = 0;
+  while (lo < before.length && lo < after.length && before[lo] === after[lo]) lo++;
+  let hiB = before.length - 1;
+  let hiA = after.length - 1;
+  while (hiB >= lo && hiA >= lo && before[hiB] === after[hiA]) {
+    hiB--;
+    hiA--;
+  }
+  if (hiB < lo && hiA < lo) return [];
+  const midB = before.slice(lo, hiB + 1);
+  const midA = after.slice(lo, hiA + 1);
+  if (midB.length === 0 || midA.length === 0 || midB.length * midA.length > LCS_CELL_LIMIT) {
+    return hiA >= lo ? [{ start: lo + 1, end: hiA + 1 }] : [];
+  }
+  const n = midB.length;
+  const m = midA.length;
+  const dp = new Int32Array((n + 1) * (m + 1));
+  const at = (i2, j2) => i2 * (m + 1) + j2;
+  for (let i2 = n - 1; i2 >= 0; i2--) {
+    for (let j2 = m - 1; j2 >= 0; j2--) {
+      dp[at(i2, j2)] = midB[i2] === midA[j2] ? dp[at(i2 + 1, j2 + 1)] + 1 : Math.max(dp[at(i2 + 1, j2)], dp[at(i2, j2 + 1)]);
+    }
+  }
+  const touched = new Array(m).fill(false);
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (midB[i] === midA[j]) {
+      i++;
+      j++;
+    } else if (dp[at(i + 1, j)] >= dp[at(i, j + 1)]) i++;
+    else {
+      touched[j] = true;
+      j++;
+    }
+  }
+  while (j < m) {
+    touched[j] = true;
+    j++;
+  }
+  const ranges = [];
+  let k = 0;
+  while (k < m) {
+    if (!touched[k]) {
+      k++;
+      continue;
+    }
+    const s = k;
+    while (k < m && (touched[k] || k + 1 < m && touched[k + 1])) k++;
+    ranges.push({ start: lo + s + 1, end: lo + k });
+    k++;
+  }
+  return ranges;
+}
+
 // package/src/client/store.ts
 var STORAGE_PREFIX = "just-edit-review:";
 function createStore(deps) {
@@ -812,8 +870,8 @@ function createStore(deps) {
       if (silent && result.value.version === state.doc?.version) return;
       const parsed = parseDocument(result.value.text);
       if (silent) {
-        const changed = diffRanges(previousBlocks, parsed.blocks);
-        previousBlocks = parsed.blocks;
+        const changed = changedLineRanges(previousText.split("\n"), result.value.text.split("\n"));
+        previousText = result.value.text;
         publish({
           current: path,
           docStatus: "ready",
@@ -829,7 +887,7 @@ function createStore(deps) {
           flashTimer = setTimeout(() => publish({ changedRanges: [] }), 2600);
         }
       } else {
-        previousBlocks = parsed.blocks;
+        previousText = result.value.text;
         publish({
           current: path,
           docStatus: "ready",
@@ -880,18 +938,8 @@ function createStore(deps) {
       }
     })();
   }
-  let previousBlocks = [];
+  let previousText = "";
   let flashTimer;
-  function diffRanges(prev, now) {
-    const changed = [];
-    const byLine = /* @__PURE__ */ new Map();
-    for (const b of prev) byLine.set(b.start, blockSignature(b));
-    for (const b of now) {
-      const before = byLine.get(b.start);
-      if (before === void 0 || before !== blockSignature(b)) changed.push({ start: b.start, end: b.end });
-    }
-    return changed;
-  }
   try {
     const saved = localStorage.getItem(storageKey());
     if (saved !== null) {
@@ -931,18 +979,6 @@ function createStore(deps) {
       listeners.clear();
     }
   };
-}
-function blockSignature(block) {
-  switch (block.kind) {
-    case "paragraph":
-      return `p${block.lines.join("|")}`;
-    case "heading":
-      return `h${block.text}`;
-    case "code":
-      return `c${block.lines.join("|")}`;
-    default:
-      return block.kind;
-  }
 }
 
 // package/src/client/selection.ts
@@ -1106,7 +1142,18 @@ function ReviewPanel(props) {
     setDialog(void 0);
     window.getSelection()?.removeAllRanges();
   };
-  const changedStarts = (0, import_react2.useMemo)(() => new Set(st.changedRanges.map((r) => r.start)), [st.changedRanges]);
+  const changedStarts = (0, import_react2.useMemo)(() => {
+    const set = /* @__PURE__ */ new Set();
+    for (const b of st.blocks) {
+      for (const r of st.changedRanges) {
+        if (b.start <= r.end && b.end >= r.start) {
+          set.add(b.start);
+          break;
+        }
+      }
+    }
+    return set;
+  }, [st.changedRanges, st.blocks]);
   return /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-root", "data-je-panel": true, ref: rootRef }, /* @__PURE__ */ import_react2.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-bar" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-dot ${running ? "je-dot-run" : "je-dot-idle"}`, "aria-hidden": "true" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-status" }, running ? t("status.running") : t("status.idle")), queuedCount > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-queued", title: t("status.queued") }, "\u23F3", queuedCount), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     store.refreshList();
     setShowList(true);

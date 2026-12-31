@@ -131,7 +131,15 @@ export function ReviewPanel(props: any): React.ReactNode {
     window.getSelection()?.removeAllRanges()
   }
 
-  const changedStarts = useMemo(() => new Set(st.changedRanges.map(r => r.start)), [st.changedRanges])
+  const changedStarts = useMemo(() => {
+    const set = new Set<number>()
+    for (const b of st.blocks) {
+      for (const r of st.changedRanges) {
+        if (b.start <= r.end && b.end >= r.start) { set.add(b.start); break }
+      }
+    }
+    return set
+  }, [st.changedRanges, st.blocks])
 
   return (
     <div className="je-root" data-je-panel ref={rootRef}>

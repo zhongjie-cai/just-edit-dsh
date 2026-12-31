@@ -7,6 +7,7 @@ import type { DocumentText, FilesRemote, ManuscriptEntry } from './fs.ts'
 import { readDocument, watchFile, walkManuscripts } from './fs.ts'
 import type { MdBlock } from './markdown/parse.ts'
 import { parseDocument } from './markdown/render.tsx'
+import { changedLineRanges } from './markdown/diff.ts'
 
 /** Immutable panel snapshot consumed by the view. */
 export interface PanelState {
@@ -145,8 +146,8 @@ export function createStore(deps: StoreDeps): {
       if (silent && result.value.version === state.doc?.version) return
       const parsed = parseDocument(result.value.text)
       if (silent) {
-        const changed = diffRanges(previousBlocks, parsed.blocks)
-        previousBlocks = parsed.blocks
+        const changed = changedLineRanges(previousText.split('\n'), result.value.text.split('\n'))
+        previousText = result.value.text
         publish({
           current: path, docStatus: 'ready', doc: result.value, blocks: parsed.blocks,
           frontmatter: parsed.frontmatter, docError: undefined, refreshedAt: Date.now(),
@@ -157,7 +158,7 @@ export function createStore(deps: StoreDeps): {
           flashTimer = setTimeout(() => publish({ changedRanges: [] }), 2600)
         }
       } else {
-        previousBlocks = parsed.blocks
+        previousText = result.value.text
         publish({
           current: path, docStatus: 'ready', doc: result.value, blocks: parsed.blocks,
           frontmatter: parsed.frontmatter, docError: undefined, changedRanges: [],
@@ -205,18 +206,8 @@ export function createStore(deps: StoreDeps): {
     })()
   }
 
-  let previousBlocks: MdBlock[] = []
+  let previousText = ''
   let flashTimer: ReturnType<typeof setTimeout> | undefined
-  function diffRanges(prev: MdBlock[], now: MdBlock[]): { start: number; end: number }[] {
-    const changed: { start: number; end: number }[] = []
-    const byLine = new Map<number, string>()
-    for (const b of prev) byLine.set(b.start, blockSignature(b))
-    for (const b of now) {
-      const before = byLine.get(b.start)
-      if (before === undefined || before !== blockSignature(b)) changed.push({ start: b.start, end: b.end })
-    }
-    return changed
-  }
 
   // Restore last opened document for this session.
   try {
@@ -246,15 +237,5 @@ export function createStore(deps: StoreDeps): {
       clearTimeout(watchDebounce)
       listeners.clear()
     },
-  }
-}
-
-/** Cheap content signature of one block for change marking. */
-function blockSignature(block: MdBlock): string {
-  switch (block.kind) {
-    case 'paragraph': return `p${(block as { lines: string[] }).lines.join('|')}`
-    case 'heading': return `h${(block as { text: string }).text}`
-    case 'code': return `c${(block as { lines: string[] }).lines.join('|')}`
-    default: return block.kind
   }
 }

@@ -4,6 +4,7 @@ import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
 import { countLines, isManuscriptPath, walkManuscripts } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
+import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
 describe('block parser', () => {
   it('parses headings and paragraphs with line ranges', () => {
@@ -131,6 +132,29 @@ describe('review message', () => {
 })
 
 describe('workspace walk', () => {
+  it('line diff: single edit stays local after prefix trim', () => {
+    const a = ['l1', 'l2', 'l3', 'l4', 'l5']
+    const b = ['l1', 'l2', 'L3 edited', 'l4', 'l5']
+    expect(changedLineRanges(a, b)).toEqual([{ start: 3, end: 3 }])
+  })
+
+  it('line diff: insertion in the middle only marks inserted lines', () => {
+    const a = ['p1', 'p2', 'p3', 'p4']
+    const b = ['p1', 'p2', 'new paragraph', '', 'p3', 'p4']
+    const ranges = changedLineRanges(a, b)
+    expect(ranges.length).toBeGreaterThan(0)
+    for (const r of ranges) {
+      for (let line = r.start; line <= r.end; line++) {
+        expect(['p1', 'p2', 'p3', 'p4']).not.toContain(b[line - 1])
+      }
+    }
+  })
+
+  it('line diff: identical documents produce no ranges', () => {
+    const a = ['x', 'y']
+    expect(changedLineRanges(a, [...a])).toEqual([])
+  })
+
   const makeRemote = (tree: Record<string, { name: string; type: 'file' | 'directory' }[]>): FilesRemote => ({
     async list(_s, path) {
       const entries = tree[path]
