@@ -163,4 +163,20 @@ describe('built bundle identity', () => {
     expect(src, 'the esbuild define carries the release version').toContain(JSON.stringify(pkg.version))
     expect(src, 'no unsubstituted define token survives').not.toContain('__PLUGIN_VERSION__')
   })
+
+  it('carries no machine-specific path, so a rebuild elsewhere is byte-identical', () => {
+    // The bundle is committed, and CI asserts the committed copy equals a fresh
+    // build. That only holds if no build path leaks into the output: an absolute
+    // path in one module header (a `css-text:` pseudo-module once did) makes the
+    // artifact differ per machine — Windows here, Linux there.
+    const headers = readFileSync(bundlePath, 'utf8').split('\n')
+      .filter(line => /^\/\/ \S+$/.test(line))
+      .map(line => line.slice(3).replace(/^css-text:/, ''))
+    expect(headers.length, 'module headers exist').toBeGreaterThan(5)
+    for (const header of headers) {
+      expect(header, 'no drive-letter path').not.toMatch(/[A-Za-z]:[\\/]/)
+      expect(header, 'no Windows separator').not.toContain('\\')
+      expect(header, 'no absolute path').not.toMatch(/^\//)
+    }
+  })
 })

@@ -29,6 +29,11 @@ jobs:
         run: |
           if ! git diff --exit-code -- package/client.js; then
             echo "::error::npm test rebuilt package/client.js differently from the committed copy."
-            echo "::error::Run 'npm run build' and commit package/client.js."
+            echo "::error::Either run 'npm run build' and commit package/client.js,"
+            echo "::error::or the build is not reproducible across machines — check that no absolute"
+            echo "::error::path or timestamp leaks out of build.mjs."
+            echo "--- diff (first 60 lines) ---"
+            git --no-pager diff --no-color -- package/client.js | sed -n '1,60p'
+            echo "--- end diff ---"
             exit 1
           fi

@@ -22,13 +22,28 @@ const pkgDir = path.join(root, 'package')
 const pkg = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8'))
 const moduleId = pkg.name
 
-/** Import `*.css` as a JS module with the stylesheet text as default export. */
+/**
+ * Import `*.css` as a JS module with the stylesheet text as default export.
+ *
+ * The module key is deliberately a repo-relative, forward-slash path: esbuild
+ * prints that key as a `// <path>` header in the bundle, and an absolute path
+ * would bake this machine into the artifact — the committed `client.js` could
+ * then never match a build made elsewhere (the CI "bundle matches its source"
+ * check compares bytes, and it caught exactly that: `css-text:D:\Code\…` here
+ * against `css-text:/home/runner/…` on the runner).
+ */
+const cssKeys = new Map()
 const cssTextPlugin = {
   name: 'css-text',
   setup(b) {
-    b.onResolve({ filter: /\.css$/ }, args => ({ path: path.resolve(args.resolveDir, args.path), namespace: 'css-text' }))
-    b.onLoad({ filter: /.*/, namespace: 'css-text' }, async args => ({
-      contents: `export default ${JSON.stringify(await import('node:fs/promises').then(fs => fs.readFile(args.path, 'utf8')))}`,
+    b.onResolve({ filter: /\.css$/ }, (args) => {
+      const abs = path.resolve(args.resolveDir, args.path)
+      const key = path.relative(root, abs).split(path.sep).join('/')
+      cssKeys.set(key, abs)
+      return { path: key, namespace: 'css-text' }
+    })
+    b.onLoad({ filter: /.*/, namespace: 'css-text' }, async (args) => ({
+      contents: `export default ${JSON.stringify(await import('node:fs/promises').then(fs => fs.readFile(cssKeys.get(args.path), 'utf8')))}`,
       loader: 'js',
     }))
   },
