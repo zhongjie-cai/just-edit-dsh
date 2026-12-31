@@ -223,6 +223,29 @@ function basenameOfPath(path) {
   const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return i === -1 ? path : path.slice(i + 1);
 }
+function sessionWorkingDirectory(sessions, sessionId) {
+  try {
+    const live = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.("workingDirectory")?.getSnapshot?.();
+    if (typeof live === "string" && live !== "") return live;
+    const snap = sessions?.list?.getSnapshot?.();
+    if (snap !== void 0 && snap !== null) {
+      const values = snap.projectionsBySession?.[sessionId]?.values?.workingDirectory ?? snap.byId?.[sessionId]?.projectionValues?.workingDirectory ?? snap.byId?.[sessionId]?.cwd;
+      if (typeof values === "string" && values !== "") return values;
+    }
+  } catch {
+  }
+  return void 0;
+}
+function relativizePath(workingDirectory, filePath) {
+  if (workingDirectory === void 0 || workingDirectory === "") return filePath;
+  const norm = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "").replace(/^\/(?=[A-Za-z]:\/)/, "");
+  const file = norm(filePath);
+  const dir = norm(workingDirectory);
+  if (dir === "") return filePath;
+  if (file === dir) return filePath;
+  if (file.startsWith(dir + "/")) return file.slice(dir.length + 1);
+  return filePath;
+}
 var MAX_WALK_DEPTH = 12;
 var MAX_WALK_FILES = 2e3;
 function isHiddenName(name) {
@@ -1300,7 +1323,8 @@ function ReviewPanel(props) {
     if (nav === void 0 || typeof nav.revision !== "number" || nav.revision === navSeen.current) return;
     navSeen.current = nav.revision;
     const params = nav.params;
-    const file = typeof params?.file === "string" && params.file !== "" ? params.file : parseFileResource(nav.address)?.path;
+    const fromAddress = parseFileResource(nav.address);
+    const file = typeof params?.file === "string" && params.file !== "" ? params.file : fromAddress !== void 0 ? relativizePath(sessionWorkingDirectory(deps.sessions, sessionId), fromAddress.path) : void 0;
     if (typeof file !== "string" || file === "") return;
     store.open(file);
     if (typeof params?.line === "number" && Number.isInteger(params.line) && params.line >= 1) {

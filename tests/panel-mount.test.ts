@@ -93,6 +93,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
           },
         },
       }),
+      list: { getSnapshot: () => ({ byId: { s1: { cwd: '/w' } }, projectionsBySession: {} }) },
     },
   }
   // Faithfully model the real Cordis context: reading a service that is not in
@@ -605,6 +606,21 @@ describe('panel mount', () => {
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
     // The line-3 target block was revealed and flashed.
     expect(host.querySelector('.je-jump-flash')).not.toBeNull()
+    await cleanup()
+  })
+
+  it('relativizes an absolute chat file address against the Session working directory', async () => {
+    // The chat layer resolves a body link to an absolute path before building
+    // the address (`/w/novel/ch01.md`), but workspaceFiles.read wants a path
+    // relative to the Session root. The panel must strip the root (`/w`).
+    const { host, t, flush, cleanup, click, setNav } = await mountPanel()
+    setNav({ revision: 1, address: 'dsh-resource://file/session/s1/%2Fw%2Fnovel%2Fch01.md' })
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+    expect(host.querySelector('h1')?.textContent).toBe('第一章')
+    // The document is tracked under its workspace-relative path, not the absolute one.
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
     await cleanup()
   })
 

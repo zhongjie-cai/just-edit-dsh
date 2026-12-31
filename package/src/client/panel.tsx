@@ -8,7 +8,7 @@ import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
-import { parseFileResource } from './fs.ts'
+import { parseFileResource, relativizePath, sessionWorkingDirectory } from './fs.ts'
 import { getReplacePreview, setReplacePreview } from './settings.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
@@ -180,9 +180,12 @@ export function ReviewPanel(props: any): React.ReactNode {
     if (nav === undefined || typeof nav.revision !== 'number' || nav.revision === navSeen.current) return
     navSeen.current = nav.revision
     const params = nav.params as { file?: unknown; line?: unknown } | undefined
+    const fromAddress = parseFileResource(nav.address)
     const file = typeof params?.file === 'string' && params.file !== ''
       ? params.file
-      : parseFileResource(nav.address)?.path
+      : fromAddress !== undefined
+        ? relativizePath(sessionWorkingDirectory(deps.sessions, sessionId), fromAddress.path)
+        : undefined
     if (typeof file !== 'string' || file === '') return
     store.open(file)
     if (typeof params?.line === 'number' && Number.isInteger(params.line) && params.line >= 1) {

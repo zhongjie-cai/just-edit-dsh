@@ -3,7 +3,7 @@ import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, parseFileResource } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -214,5 +214,26 @@ describe('workspace walk', () => {
     expect(countLines('')).toBe(0)
     expect(countLines('a')).toBe(1)
     expect(countLines('a\nb')).toBe(2)
+  })
+})
+
+describe('file-resource address handling', () => {
+  it('parses the session and (decoded) path out of a file address', () => {
+    expect(parseFileResource('dsh-resource://file/session/s1/novel/ch01.md')).toEqual({ sessionId: 's1', path: 'novel/ch01.md' })
+    expect(parseFileResource('dsh-resource://file/session/s1/%2Fw%2Fnovel%2Fch01.md')).toEqual({ sessionId: 's1', path: '/w/novel/ch01.md' })
+    expect(parseFileResource('sidebar://just-edit-review')).toBeUndefined()
+    expect(parseFileResource('dsh-resource://file/session/s1')).toBeUndefined()
+  })
+  it('relativizes an absolute path under the Session root', () => {
+    expect(relativizePath('/w', '/w/novel/ch01.md')).toBe('novel/ch01.md')
+    // A Windows drive is prefixed with a slash in the address; the root uses backslashes.
+    expect(relativizePath('D:\\Code\\repo', '/D:/Code/repo/README.md')).toBe('README.md')
+    // Trailing slashes on either side normalize away.
+    expect(relativizePath('/w/', '/w/a/b.txt')).toBe('a/b.txt')
+  })
+  it('leaves a path untouched when it is not under the root or the root is unknown', () => {
+    expect(relativizePath('/other', '/w/novel/ch01.md')).toBe('/w/novel/ch01.md')
+    expect(relativizePath(undefined, '/w/novel/ch01.md')).toBe('/w/novel/ch01.md')
+    expect(relativizePath('', 'novel/ch01.md')).toBe('novel/ch01.md')
   })
 })

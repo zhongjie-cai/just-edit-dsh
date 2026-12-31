@@ -68,6 +68,46 @@ export function basenameOfPath(path: string): string {
   return i === -1 ? path : path.slice(i + 1)
 }
 
+/**
+ * A Session's workspace root, read defensively. Mirrors the official
+ * `sessionDirectory` (live projection face first, then the list snapshot's
+ * `workingDirectory`/`cwd`) but never throws on a partial/unknown face, so a
+ * fake or a session layer without projections simply yields `undefined`.
+ */
+export function sessionWorkingDirectory(sessions: any, sessionId: unknown): string | undefined {
+  try {
+    const live = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.('workingDirectory')?.getSnapshot?.()
+    if (typeof live === 'string' && live !== '') return live
+    const snap = sessions?.list?.getSnapshot?.()
+    if (snap !== undefined && snap !== null) {
+      const values = snap.projectionsBySession?.[sessionId as string]?.values?.workingDirectory
+        ?? snap.byId?.[sessionId as string]?.projectionValues?.workingDirectory
+        ?? snap.byId?.[sessionId as string]?.cwd
+      if (typeof values === 'string' && values !== '') return values
+    }
+  } catch { /* unknown session directory */ }
+  return undefined
+}
+
+/**
+ * Turn a file-resource address path into a workspace-relative path. The chat
+ * layer resolves a link to an absolute path (e.g. `/D:/repo/README.md`) before
+ * building the address, while `workspaceFiles.read` expects a path relative to
+ * the Session's root. When the file is under the root, return the remainder;
+ * otherwise return the path untouched (a best-effort that preserves whatever
+ * the host would do for a path we could not relativize).
+ */
+export function relativizePath(workingDirectory: string | undefined, filePath: string): string {
+  if (workingDirectory === undefined || workingDirectory === '') return filePath
+  const norm = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '').replace(/^\/(?=[A-Za-z]:\/)/, '')
+  const file = norm(filePath)
+  const dir = norm(workingDirectory)
+  if (dir === '') return filePath
+  if (file === dir) return filePath
+  if (file.startsWith(dir + '/')) return file.slice(dir.length + 1)
+  return filePath
+}
+
 
 export const MAX_WALK_DEPTH = 12
 export const MAX_WALK_FILES = 2000
