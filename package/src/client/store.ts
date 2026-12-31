@@ -114,7 +114,8 @@ export function createStore(deps: StoreDeps): StoreHandle {
     dirAbort = new AbortController()
     void (async () => {
       try {
-        for await (const frame of deps.remote.changes(deps.sessionId, '', dirAbort.signal)) {
+        // Root watch: `.` for the workspace root; empty path is a Host bad-request.
+        for await (const frame of deps.remote.changes(deps.sessionId, '.', dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return
           if (frame.kind !== 'change') continue
           clearTimeout(dirTimer)

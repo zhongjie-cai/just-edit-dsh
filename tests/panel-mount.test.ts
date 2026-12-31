@@ -23,7 +23,8 @@ const DOC = '# 第一章\n\n他缓缓站起身。\n\n第二段文字。'
 function makeRemote() {
   return {
     async list(_s: unknown, p: string) {
-      if (p === '') return { ok: true, value: { path: p, entries: [{ name: 'novel', type: 'directory' as const }, { name: 'notes.txt', type: 'file' as const }], truncated: false } }
+      if (p === '') return { ok: false, error: { code: 'gateway/bad-request', message: 'path is required' } }
+      if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }, { name: 'notes.txt', type: 'file' as const }], truncated: false } }
       if (p === 'novel') return { ok: true, value: { path: p, entries: [{ name: 'ch01.md', type: 'file' as const, size: 96 }], truncated: false } }
       return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
     },
@@ -227,7 +228,8 @@ describe('panel mount', () => {
     const DOC2 = '# 第一章\n\n他缓缓站起身，望向窗外。\n\n第二段文字。'
     const remote = {
       async list(_s: unknown, p: string) {
-        if (p === '') return { ok: true, value: { path: p, entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
+        if (p === '') return { ok: false, error: { code: 'gateway/bad-request', message: 'path is required' } }
+        if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
         if (p === 'novel') return { ok: true, value: { path: p, entries: [{ name: 'ch01.md', type: 'file' as const }], truncated: false } }
         return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
       },

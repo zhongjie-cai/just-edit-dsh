@@ -177,7 +177,7 @@ async function walkManuscripts(remote, sessionId, signal) {
   while (queue.length > 0) {
     if (signal.aborted) break;
     const { dir, depth } = queue.shift();
-    const result = await remote.list(sessionId, dir, signal);
+    const result = await remote.list(sessionId, dir === "" ? "." : dir, signal);
     if (!result.ok) {
       if (result.error.code !== "workspace-file/not-found") errors.push(`${dir || "/"}: ${result.error.code}`);
       continue;
@@ -848,7 +848,7 @@ function createStore(deps) {
     dirAbort = new AbortController();
     void (async () => {
       try {
-        for await (const frame of deps.remote.changes(deps.sessionId, "", dirAbort.signal)) {
+        for await (const frame of deps.remote.changes(deps.sessionId, ".", dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return;
           if (frame.kind !== "change") continue;
           clearTimeout(dirTimer);

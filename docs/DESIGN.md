@@ -120,6 +120,7 @@ locales.ts      zh/en 文案键
 
 **D2 列举 = `workspaceFiles.list` 递归 + 目录 watch**
 按会话 cwd 根递归（深度上限 12、条目上限 5000、跳过 `.` 开头）。对"列表新鲜度"：对根目录挂一条 `changes` 流，收到目录帧后 800ms 防抖重扫（不用 search 契约，避免依赖 ripgrep 语义、利于 dsh-go 兼容）。
+契约注意：根目录的 `list`/`changes` 路径**必须传 `.`**，不能传空串——`dsh-api-workspace-files` 的 `inspect` 对空路径抛 `gateway/bad-request: path is required`（见其源码 index.ts:487）。内部仍用空串作"根"哨兵以便子路径干净拼接，只在调用 remote 时把空串映射为 `.`。
 
 **D3 文档读取 = `read` 分页聚合，上限 1 MiB**
 循环 `read(offset)` 到 EOF；> 1 MiB 截断渲染并提示。文本以 LF 规范化持有（渲染与行区间计算的基础）。

@@ -84,7 +84,10 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, s
   while (queue.length > 0) {
     if (signal.aborted) break
     const { dir, depth } = queue.shift() as { dir: string; depth: number }
-    const result = await remote.list(sessionId, dir, signal)
+    // The workspace root is addressed as `.`: the Host rejects an empty list
+    // path with `gateway/bad-request` ("path is required"). `dir` stays the
+    // empty-string sentinel internally so child paths join cleanly.
+    const result = await remote.list(sessionId, dir === '' ? '.' : dir, signal)
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
       if (result.error.code !== 'workspace-file/not-found') errors.push(`${dir || '/'}: ${result.error.code}`)

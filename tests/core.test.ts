@@ -168,7 +168,7 @@ describe('workspace walk', () => {
 
   it('walks recursively, skipping dot entries and non-manuscripts', async () => {
     const remote = makeRemote({
-      '': [{ name: 'novel', type: 'directory' }, { name: '.just-edit', type: 'directory' }, { name: 'README.md', type: 'file' }, { name: 'main.go', type: 'file' }],
+      '.': [{ name: 'novel', type: 'directory' }, { name: '.just-edit', type: 'directory' }, { name: 'README.md', type: 'file' }, { name: 'main.go', type: 'file' }],
       'novel': [{ name: 'ch01.md', type: 'file' }, { name: 'draft.markdown', type: 'file' }, { name: 'sub', type: 'directory' }, { name: '.hidden.md', type: 'file' }],
       'novel/sub': [{ name: 'notes.MD', type: 'file' }],
     })
@@ -186,7 +186,7 @@ describe('workspace walk', () => {
   it('notes failing directories with their error codes and keeps walking', async () => {
     const remote: FilesRemote = {
       async list(_s, path) {
-        if (path === '') return { ok: true, value: { path, entries: [{ name: 'secret', type: 'directory' as const }, { name: 'ok', type: 'directory' as const }], truncated: false } }
+        if (path === '.') return { ok: true, value: { path: '', entries: [{ name: 'secret', type: 'directory' as const }, { name: 'ok', type: 'directory' as const }], truncated: false } }
         if (path === 'secret') return { ok: false, error: { code: 'workspace-file/permission-denied', message: 'denied' } }
         if (path === 'ok') return { ok: true, value: { path, entries: [{ name: 'a.md', type: 'file' as const }], truncated: false } }
         return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
