@@ -3,7 +3,7 @@ import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -177,7 +177,7 @@ describe('workspace walk', () => {
       '/w/novel': [{ name: 'ch01.md', type: 'file' }, { name: 'draft.markdown', type: 'file' }, { name: 'sub', type: 'directory' }, { name: '.hidden.md', type: 'file' }],
       '/w/novel/sub': [{ name: 'notes.MD', type: 'file' }],
     })
-    const listing = await walkManuscripts(remote, 's', ROOT, new AbortController().signal)
+    const listing = await walkManuscripts(remote, 's', { root: ROOT }, new AbortController().signal)
     expect(listing.files.map(f => f.path)).toEqual(['README.md', 'novel/ch01.md', 'novel/draft.markdown', 'novel/sub/notes.MD'])
     expect(listing.truncated).toBe(false)
   })
@@ -209,7 +209,7 @@ describe('workspace walk', () => {
       async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
       changes() { throw new Error('unused') },
     }
-    const listing = await walkManuscripts(remote, 's', '/w', new AbortController().signal)
+    const listing = await walkManuscripts(remote, 's', { root: '/w' }, new AbortController().signal)
     expect(listing.errors).toEqual(['secret: workspace-file/permission-denied'])
     expect(listing.files.map(f => f.path)).toEqual(['ok/a.md'])
   })
@@ -227,6 +227,33 @@ describe('file-resource address handling', () => {
     expect(parseFileResource('dsh-resource://file/session/s1/%2Fw%2Fnovel%2Fch01.md')).toEqual({ sessionId: 's1', path: '/w/novel/ch01.md' })
     expect(parseFileResource('sidebar://just-edit-review')).toBeUndefined()
     expect(parseFileResource('dsh-resource://file/session/s1')).toBeUndefined()
+  })
+  it('reads the execution host an address names', () => {
+    expect(parseFileResource('dsh-resource://file/session/s1/%2Fw%2Fa.md?host=exec1')).toEqual({ sessionId: 's1', path: '/w/a.md', hostId: 'exec1' })
+    // The host query never leaks into the path (extension checks depend on it).
+    const parsed = parseFileResource('dsh-resource://file/session/s1/photo.png?host=exec1')
+    expect(parsed?.path).toBe('photo.png')
+    expect(parseFileResource('dsh-resource://file/session/s1/a.md?x=1')?.hostId).toBeUndefined()
+  })
+  it('builds wire locations with the selected host', () => {
+    expect(locationOf({ root: '/w' }, 'novel/ch01.md')).toEqual({ path: '/w/novel/ch01.md' })
+    expect(locationOf({ root: '/rw', hostId: 'exec1' }, 'novel/ch01.md')).toEqual({ path: '/rw/novel/ch01.md', hostId: 'exec1' })
+    // An opener-named host wins for that single read.
+    expect(locationOf({ root: '/w' }, '/other/a.md', 'exec9')).toEqual({ path: '/other/a.md', hostId: 'exec9' })
+  })
+  it('prefers the workingDirectoryHost projection over the local directory', () => {
+    const sessions = {
+      binding: () => ({
+        session: {
+          workingDirectory: () => '/w',
+          projections: { faceOf: (key: string) => ({ getSnapshot: () => (key === 'workingDirectoryHost' ? { id: 'exec1', cwd: '/rw' } : undefined) }) },
+        },
+      }),
+    }
+    expect(sessionWorkspace(sessions, 's1')).toEqual({ root: '/rw', hostId: 'exec1' })
+    // A malformed or null host projection means the local Session directory.
+    const local = { binding: () => ({ session: { workingDirectory: () => '/w', projections: { faceOf: () => ({ getSnapshot: () => null }) } } }) }
+    expect(sessionWorkspace(local, 's1')).toEqual({ root: '/w' })
   })
   it('relativizes an absolute path under the Session root', () => {
     expect(relativizePath('/w', '/w/novel/ch01.md')).toBe('novel/ch01.md')

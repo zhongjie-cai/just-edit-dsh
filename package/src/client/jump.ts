@@ -8,11 +8,13 @@
  * when none is available the caller falls back to a plain editor open.
  */
 
-/** Where a jump points: a workspace file and an optional line range. */
+/** Where a jump points: a workspace file, an optional line range, and the
+ * execution host when the file lives on a remote one. */
 export interface JumpTarget {
   file: string
   line?: number
   end?: number
+  hostId?: string
 }
 
 let panelOpener: ((target: JumpTarget) => boolean) | undefined

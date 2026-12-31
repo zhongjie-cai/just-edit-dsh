@@ -213,7 +213,9 @@ function parseFileResource(address) {
   const slash = tail.indexOf("/");
   if (slash <= 0) return void 0;
   const sessionId = tail.slice(0, slash);
-  const encoded = tail.slice(slash + 1);
+  const rest = tail.slice(slash + 1);
+  const mark = rest.indexOf("?");
+  const encoded = mark === -1 ? rest : rest.slice(0, mark);
   if (encoded === "") return void 0;
   let path;
   try {
@@ -221,7 +223,15 @@ function parseFileResource(address) {
   } catch {
     path = encoded;
   }
-  return { sessionId, path };
+  let hostId;
+  if (mark !== -1) {
+    try {
+      const host = new URLSearchParams(rest.slice(mark + 1)).get("host");
+      if (typeof host === "string" && host !== "") hostId = host;
+    } catch {
+    }
+  }
+  return { sessionId, path, hostId };
 }
 function basenameOfPath(path) {
   const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
@@ -242,6 +252,23 @@ function sessionWorkingDirectory(sessions, sessionId) {
   } catch {
   }
   return void 0;
+}
+function sessionWorkspace(sessions, sessionId) {
+  try {
+    const host = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.("workingDirectoryHost")?.getSnapshot?.();
+    if (host !== null && typeof host === "object" && typeof host.id === "string" && host.id !== "" && typeof host.cwd === "string" && host.cwd !== "") {
+      return { root: host.cwd, hostId: host.id };
+    }
+  } catch {
+  }
+  const root = sessionWorkingDirectory(sessions, sessionId);
+  return root === void 0 ? void 0 : { root };
+}
+function locationOf(workspace, path, hostOverride) {
+  const hostId = hostOverride ?? workspace?.hostId;
+  const location = { path: absoluteUnder(workspace?.root, path) };
+  if (hostId !== void 0 && hostId !== "") location.hostId = hostId;
+  return location;
 }
 function relativizePath(workingDirectory, filePath) {
   if (workingDirectory === void 0 || workingDirectory === "") return filePath;
@@ -275,7 +302,7 @@ function isManuscriptPath(path, extensions = MANUSCRIPT_EXTENSIONS) {
   if (dot < 0) return false;
   return extensions.includes(path.slice(dot + 1).toLowerCase());
 }
-async function walkManuscripts(remote, sessionId, root, signal) {
+async function walkManuscripts(remote, sessionId, workspace, signal) {
   const files = [];
   const errors = [];
   let truncated = false;
@@ -283,7 +310,7 @@ async function walkManuscripts(remote, sessionId, root, signal) {
   while (queue.length > 0) {
     if (signal.aborted) break;
     const { dir, depth } = queue.shift();
-    const result = await remote.list(sessionId, { path: absoluteUnder(root, dir) }, signal);
+    const result = await remote.list(sessionId, locationOf(workspace, dir), signal);
     if (!result.ok) {
       if (result.error.code !== "workspace-file/not-found") errors.push(`${dir || "/"}: ${result.error.code}`);
       continue;
@@ -309,8 +336,8 @@ async function walkManuscripts(remote, sessionId, root, signal) {
   return { files, truncated, errors };
 }
 var READ_PAGE_LIMIT = 2e3;
-async function readDocument(remote, sessionId, path, signal, afterVersion, root) {
-  const location = { path: absoluteUnder(root, path) };
+async function readDocument(remote, sessionId, path, signal, afterVersion, workspace, hostOverride) {
+  const location = locationOf(workspace, path, hostOverride);
   const first = await remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, signal);
   if (!first.ok) return first;
   if (afterVersion !== void 0 && first.value.version === afterVersion) {
@@ -341,8 +368,8 @@ function countLines(text) {
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
   return n;
 }
-async function watchFile(remote, sessionId, path, signal, onChange, root) {
-  const stream = remote.changes(sessionId, { path: absoluteUnder(root, path) }, signal);
+async function watchFile(remote, sessionId, path, signal, onChange, workspace, hostOverride) {
+  const stream = remote.changes(sessionId, locationOf(workspace, path, hostOverride), signal);
   for await (const frame of stream) {
     if (signal.aborted) return;
     if (frame.kind === "change") onChange(frame.change);
@@ -934,6 +961,7 @@ function createStore(deps) {
   let listAbort;
   let rescanAbort;
   const storageKey = () => `${STORAGE_PREFIX}${String(deps.sessionId)}`;
+  const ws = () => deps.workspace?.();
   async function runList() {
     const run = ++listRun;
     listAbort?.abort();
@@ -941,7 +969,7 @@ function createStore(deps) {
     if (disposed) return;
     if (state.listStatus !== "ready") publish({ listStatus: "loading" });
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, listAbort.signal);
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal);
       if (run !== listRun || disposed) return;
       publish({
         listStatus: "ready",
@@ -965,7 +993,7 @@ function createStore(deps) {
     dirAbort = new AbortController();
     void (async () => {
       try {
-        for await (const frame of deps.remote.changes(deps.sessionId, { path: absoluteUnder(deps.root, "") }, dirAbort.signal)) {
+        for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ""), dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return;
           if (frame.kind !== "change") continue;
           clearTimeout(dirTimer);
@@ -973,7 +1001,7 @@ function createStore(deps) {
             void (async () => {
               rescanAbort?.abort();
               rescanAbort = new AbortController();
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, rescanAbort.signal);
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal);
               if (disposed) return;
               const signature = JSON.stringify(listing.files.map((f) => f.path));
               if (signature !== knownSignature) {
@@ -989,6 +1017,7 @@ function createStore(deps) {
     })();
   }
   let lastScroll = 0;
+  let openedHost;
   let scrollTimer;
   function persistCurrent(path) {
     try {
@@ -1004,16 +1033,17 @@ function createStore(deps) {
       if (!disposed && state.current !== void 0) persistCurrent(state.current);
     }, 700);
   }
-  async function openDoc(path, silent, restoreTop) {
+  async function openDoc(path, silent, restoreTop, hostOverride) {
     const run = ++docRun;
     docAbort?.abort();
     docAbort = new AbortController();
+    if (!silent) openedHost = hostOverride;
     if (!silent) {
       lastScroll = restoreTop ?? 0;
       publish({ current: path, docStatus: "loading", docError: void 0, changedRanges: [], restoreScroll: restoreTop });
     }
     try {
-      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0, deps.root);
+      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0, ws(), openedHost);
       if (run !== docRun || disposed) return;
       if (!result.ok) {
         if (result.error.code === "workspace-file/not-found") publish({ docStatus: "missing", docError: deps.t("doc.missing") });
@@ -1052,7 +1082,7 @@ function createStore(deps) {
           restoreScroll: restoreTop
         });
         persistCurrent(path);
-        startWatch(result.value.absolutePath);
+        startWatch(result.value.absolutePath, openedHost);
       }
     } catch (error) {
       if (run !== docRun || disposed) return;
@@ -1061,7 +1091,7 @@ function createStore(deps) {
   }
   let watchGeneration = 0;
   let watchDebounce;
-  function startWatch(absolutePath) {
+  function startWatch(absolutePath, hostOverride) {
     const gen = ++watchGeneration;
     watchAbort?.abort();
     clearTimeout(watchDebounce);
@@ -1082,7 +1112,7 @@ function createStore(deps) {
             watchDebounce = setTimeout(() => {
               if (!disposed && state.current === path && state.doc?.absolutePath === absolutePath) void openDoc(path, true);
             }, 300);
-          }, deps.root);
+          }, ws(), hostOverride);
           return;
         } catch {
           if (disposed || gen !== watchGeneration) return;
@@ -1116,8 +1146,8 @@ function createStore(deps) {
     refreshList: () => {
       void runList();
     },
-    open: (path) => {
-      void openDoc(path, false);
+    open: (path, options) => {
+      void openDoc(path, false, void 0, options?.hostId);
     },
     retry: () => {
       void runList();
@@ -1294,9 +1324,11 @@ function ReviewPanel(props) {
         remote: deps.remote,
         sessionId,
         t,
-        // The 0.4.0+ file wire is absolute-location based; the store keeps
-        // workspace-relative identities and joins this root at each call.
-        root: sessionWorkingDirectory(deps.sessions, sessionId)
+        // The 0.4.0+ file wire is absolute-location based and names the
+        // execution host; the store keeps workspace-relative identities and
+        // resolves root+host fresh at every call (a Session can move its tool
+        // calls to a remote execution host while the panel stays open).
+        workspace: () => sessionWorkspace(deps.sessions, sessionId)
       }),
       { key: sessionId }
     );
@@ -1360,9 +1392,11 @@ function ReviewPanel(props) {
     navSeen.current = nav.revision;
     const params = nav.params;
     const fromAddress = parseFileResource(nav.address);
-    const file = typeof params?.file === "string" && params.file !== "" ? params.file : fromAddress !== void 0 ? relativizePath(sessionWorkingDirectory(deps.sessions, sessionId), fromAddress.path) : void 0;
+    const host = typeof params?.hostId === "string" && params.hostId !== "" ? params.hostId : fromAddress?.hostId;
+    const workspace = sessionWorkspace(deps.sessions, sessionId);
+    const file = typeof params?.file === "string" && params.file !== "" ? params.file : fromAddress !== void 0 ? host !== void 0 && host !== workspace?.hostId ? fromAddress.path : relativizePath(workspace?.root, fromAddress.path) : void 0;
     if (typeof file !== "string" || file === "") return;
-    store.open(file);
+    store.open(file, host === void 0 ? void 0 : { hostId: host });
     if (typeof params?.line === "number" && Number.isInteger(params.line) && params.line >= 1) {
       jumpRef.current = { path: file, line: params.line };
     }
@@ -2023,8 +2057,10 @@ function apply(ctx) {
           id: "just-edit-review.open",
           label: t("menu.open"),
           run: () => {
-            const file = relativizePath(sessionWorkingDirectory(ctx.sessions, target.sessionId), target.path);
-            openReviewTab?.({ file, line: typeof target.line === "number" ? target.line : void 0 });
+            const host = typeof target.hostId === "string" && target.hostId !== "" ? target.hostId : void 0;
+            const workspace = sessionWorkspace(ctx.sessions, target.sessionId);
+            const file = host !== void 0 && host !== workspace?.hostId ? target.path : relativizePath(workspace?.root, target.path);
+            openReviewTab?.({ file, line: typeof target.line === "number" ? target.line : void 0, hostId: host });
           }
         }];
       }

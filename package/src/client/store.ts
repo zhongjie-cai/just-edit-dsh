@@ -4,7 +4,8 @@
  * through the injected workspaceFiles remote face; nothing here touches DOM.
  */
 import type { DocumentText, FilesRemote, ManuscriptEntry } from './fs.ts'
-import { absoluteUnder, readDocument, watchFile, walkManuscripts } from './fs.ts'
+import type { WorkspaceRef } from './fs.ts'
+import { locationOf, readDocument, watchFile, walkManuscripts } from './fs.ts'
 import type { MdBlock } from './markdown/parse.ts'
 import { plainTextBlocks } from './markdown/parse.ts'
 import { parseDocument } from './markdown/render.tsx'
@@ -42,8 +43,12 @@ export interface StoreDeps {
   remote: FilesRemote
   sessionId: unknown
   t: (key: string) => string
-  /** The Session's absolute workspace root, when known (0.4.0+ wire needs it). */
-  root?: string
+  /**
+   * The Session's absolute root and execution host, read fresh at every call:
+   * a Session can switch its execution host while the panel stays open, and the
+   * 0.4.0+ wire needs the right host on every file call.
+   */
+  workspace?: () => WorkspaceRef | undefined
 }
 
 const STORAGE_PREFIX = 'just-edit-review:'
@@ -53,7 +58,7 @@ export interface StoreHandle {
   getSnapshot: () => PanelState
   subscribe: (listener: () => void) => () => void
   refreshList: () => void
-  open: (path: string) => void
+  open: (path: string, options?: { hostId?: string }) => void
   retry: () => void
   saveScroll: (top: number) => void
   dispose: () => void
@@ -82,6 +87,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
   let rescanAbort: AbortController | undefined
 
   const storageKey = (): string => `${STORAGE_PREFIX}${String(deps.sessionId)}`
+  const ws = (): WorkspaceRef | undefined => deps.workspace?.()
 
   // ---- listing ----
   async function runList(): Promise<void> {
@@ -91,7 +97,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     if (disposed) return
     if (state.listStatus !== 'ready') publish({ listStatus: 'loading' })
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, listAbort.signal)
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), listAbort.signal)
       if (run !== listRun || disposed) return
       publish({
         listStatus: 'ready',
@@ -118,7 +124,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     void (async () => {
       try {
         // Root watch: the Session's absolute root (empty relative = the root).
-        for await (const frame of deps.remote.changes(deps.sessionId, { path: absoluteUnder(deps.root, '') }, dirAbort.signal)) {
+        for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ''), dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return
           if (frame.kind !== 'change') continue
           clearTimeout(dirTimer)
@@ -126,7 +132,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
             void (async () => {
               rescanAbort?.abort()
               rescanAbort = new AbortController()
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, rescanAbort.signal)
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal)
               if (disposed) return
               const signature = JSON.stringify(listing.files.map(f => f.path))
               if (signature !== knownSignature) {
@@ -142,6 +148,9 @@ export function createStore(deps: StoreDeps): StoreHandle {
 
   // ---- document ----
   let lastScroll = 0
+  // The execution host the current document was opened against, when an opener
+  // (a file address or a context-menu target) named one explicitly.
+  let openedHost: string | undefined
   let scrollTimer: ReturnType<typeof setTimeout> | undefined
   function persistCurrent(path: string | undefined): void {
     try {
@@ -158,16 +167,17 @@ export function createStore(deps: StoreDeps): StoreHandle {
     }, 700)
   }
 
-  async function openDoc(path: string, silent: boolean, restoreTop?: number): Promise<void> {
+  async function openDoc(path: string, silent: boolean, restoreTop?: number, hostOverride?: string): Promise<void> {
     const run = ++docRun
     docAbort?.abort()
     docAbort = new AbortController()
+    if (!silent) openedHost = hostOverride
     if (!silent) {
       lastScroll = restoreTop ?? 0
       publish({ current: path, docStatus: 'loading', docError: undefined, changedRanges: [], restoreScroll: restoreTop })
     }
     try {
-      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined, deps.root)
+      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined, ws(), openedHost)
       if (run !== docRun || disposed) return
       if (!result.ok) {
         if (result.error.code === 'workspace-file/not-found') publish({ docStatus: 'missing', docError: deps.t('doc.missing') })
@@ -200,7 +210,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
           restoreScroll: restoreTop,
         })
         persistCurrent(path)
-        startWatch(result.value.absolutePath)
+        startWatch(result.value.absolutePath, openedHost)
       }
     } catch (error) {
       if (run !== docRun || disposed) return
@@ -211,7 +221,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
   // ---- watch (FR-06) ----
   let watchGeneration = 0
   let watchDebounce: ReturnType<typeof setTimeout> | undefined
-  function startWatch(absolutePath: string): void {
+  function startWatch(absolutePath: string, hostOverride?: string): void {
     const gen = ++watchGeneration
     watchAbort?.abort()
     clearTimeout(watchDebounce)
@@ -235,7 +245,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
             watchDebounce = setTimeout(() => {
               if (!disposed && state.current === path && state.doc?.absolutePath === absolutePath) void openDoc(path, true)
             }, 300)
-          }, deps.root)
+          }, ws(), hostOverride)
           return
         } catch {
           if (disposed || gen !== watchGeneration) return
@@ -266,7 +276,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     getSnapshot: () => state,
     subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
     refreshList: () => { void runList() },
-    open: (path) => { void openDoc(path, false) },
+    open: (path, options) => { void openDoc(path, false, undefined, options?.hostId) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },
     saveScroll,
     dispose: () => {

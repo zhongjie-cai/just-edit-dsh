@@ -50,18 +50,28 @@ export const MANUSCRIPT_EXTENSIONS = ['md', 'markdown', 'txt']
  */
 const FILE_RESOURCE_PREFIX = 'dsh-resource://file/session/'
 
-/** The session and (absolute) path one file-resource address names; else undefined. */
-export function parseFileResource(address: unknown): { sessionId: string; path: string } | undefined {
+/** The session, (absolute) path, and optional execution host one address names. */
+export function parseFileResource(address: unknown): { sessionId: string; path: string; hostId?: string } | undefined {
   if (typeof address !== 'string' || !address.startsWith(FILE_RESOURCE_PREFIX)) return undefined
   const tail = address.slice(FILE_RESOURCE_PREFIX.length)
   const slash = tail.indexOf('/')
   if (slash <= 0) return undefined
   const sessionId = tail.slice(0, slash)
-  const encoded = tail.slice(slash + 1)
+  const rest = tail.slice(slash + 1)
+  // `?host=<hostId>` selects a non-local execution host (0.4.0 addresses).
+  const mark = rest.indexOf('?')
+  const encoded = mark === -1 ? rest : rest.slice(0, mark)
   if (encoded === '') return undefined
   let path: string
   try { path = decodeURIComponent(encoded) } catch { path = encoded }
-  return { sessionId, path }
+  let hostId: string | undefined
+  if (mark !== -1) {
+    try {
+      const host = new URLSearchParams(rest.slice(mark + 1)).get('host')
+      if (typeof host === 'string' && host !== '') hostId = host
+    } catch { /* an unparsable query simply means the local host */ }
+  }
+  return { sessionId, path, hostId }
 }
 
 /** The last path segment, tolerant of `/` and Windows `\` separators. */
@@ -93,6 +103,45 @@ export function sessionWorkingDirectory(sessions: any, sessionId: unknown): stri
     }
   } catch { /* unknown session directory */ }
   return undefined
+}
+
+/**
+ * Where a Session's files actually live: the absolute directory plus the
+ * execution host serving it. A Session whose tool calls run on a remote
+ * execution host carries a `workingDirectoryHost` projection (`{ id, cwd }`):
+ * that directory is the workspace root, and every file call must name the host
+ * or the Host reads the local filesystem instead. With no selected host, the
+ * Session's own `workingDirectory()` is the root and `hostId` stays unset.
+ */
+export interface WorkspaceRef {
+  root?: string
+  hostId?: string
+}
+
+/** The same defensive read as above, resolved together with the host. */
+export function sessionWorkspace(sessions: any, sessionId: unknown): WorkspaceRef | undefined {
+  try {
+    const host = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.('workingDirectoryHost')?.getSnapshot?.()
+    if (host !== null && typeof host === 'object'
+      && typeof (host as any).id === 'string' && (host as any).id !== ''
+      && typeof (host as any).cwd === 'string' && (host as any).cwd !== '') {
+      return { root: (host as any).cwd, hostId: (host as any).id }
+    }
+  } catch { /* no projection face: fall through to the local directory */ }
+  const root = sessionWorkingDirectory(sessions, sessionId)
+  return root === undefined ? undefined : { root }
+}
+
+/**
+ * The wire coordinates for a workspace-relative (or already absolute) path.
+ * `hostId` rides only when a non-local execution host is selected, or when one
+ * address or menu target named it for this single open.
+ */
+export function locationOf(workspace: WorkspaceRef | undefined, path: string, hostOverride?: string): { path: string; hostId?: string } {
+  const hostId = hostOverride ?? workspace?.hostId
+  const location: { path: string; hostId?: string } = { path: absoluteUnder(workspace?.root, path) }
+  if (hostId !== undefined && hostId !== '') location.hostId = hostId
+  return location
 }
 
 /**
@@ -173,11 +222,11 @@ export function isManuscriptPath(path: string, extensions: readonly string[] = M
  * going past directories it cannot list.
  * @param remote - the workspaceFiles remote face.
  * @param sessionId - the scoped session identity.
- * @param root - the Session's absolute workspace root (the list location).
+ * @param workspace - the Session's absolute root and execution host.
  * @param signal - cancellation for the whole walk.
  * @returns sorted files plus truncation and error notes.
  */
-export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, root: string | undefined, signal: AbortSignal): Promise<Listing> {
+export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, workspace: WorkspaceRef | undefined, signal: AbortSignal): Promise<Listing> {
   const files: ManuscriptEntry[] = []
   const errors: string[] = []
   let truncated = false
@@ -187,7 +236,7 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, r
     if (signal.aborted) break
     const { dir, depth } = queue.shift() as { dir: string; depth: number }
     // 0.4.0 lists by absolute location; the empty relative path names the root.
-    const result = await remote.list(sessionId, { path: absoluteUnder(root, dir) }, signal)
+    const result = await remote.list(sessionId, locationOf(workspace, dir), signal)
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
       if (result.error.code !== 'workspace-file/not-found') errors.push(`${dir || '/'}: ${result.error.code}`)
@@ -223,7 +272,7 @@ const READ_PAGE_LIMIT = 2000
  * @param path - workspace-relative or absolute file path.
  * @param signal - cancellation.
  * @param afterVersion - skip the reload when this matches the fresh version.
- * @param root - the Session's absolute root used to resolve a relative path.
+ * @param workspace - the Session's root and execution host for the location.
  * @returns the accumulated text, or the first wire error.
  */
 export async function readDocument(
@@ -232,9 +281,10 @@ export async function readDocument(
   path: string,
   signal: AbortSignal,
   afterVersion?: string,
-  root?: string,
+  workspace?: WorkspaceRef,
+  hostOverride?: string,
 ): Promise<RemoteResult<DocumentText>> {
-  const location = { path: absoluteUnder(root, path) }
+  const location = locationOf(workspace, path, hostOverride)
   const first = await remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, signal)
   if (!first.ok) return first
   if (afterVersion !== undefined && first.value.version === afterVersion) {
@@ -277,7 +327,7 @@ export function countLines(text: string): number {
  * @param path - workspace-relative or absolute path of the watched file.
  * @param signal - cancellation that also ends the stream.
  * @param onChange - sink for change frames (absent and version-carrying).
- * @param root - the Session's absolute root used to resolve a relative path.
+ * @param workspace - the Session's root and execution host for the location.
  */
 export async function watchFile(
   remote: FilesRemote,
@@ -285,9 +335,10 @@ export async function watchFile(
   path: string,
   signal: AbortSignal,
   onChange: (change: { absolutePath: string; version?: string; absent?: true }) => void,
-  root?: string,
+  workspace?: WorkspaceRef,
+  hostOverride?: string,
 ): Promise<void> {
-  const stream = remote.changes(sessionId, { path: absoluteUnder(root, path) }, signal)
+  const stream = remote.changes(sessionId, locationOf(workspace, path, hostOverride), signal)
   for await (const frame of stream) {
     if (signal.aborted) return
     if (frame.kind === 'change') onChange(frame.change)

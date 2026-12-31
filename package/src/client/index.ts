@@ -14,7 +14,7 @@ import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
 import { PluginSettings } from './plugin-settings.tsx'
-import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkingDirectory } from './fs.ts'
+import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkspace } from './fs.ts'
 import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
@@ -66,7 +66,7 @@ export function apply(ctx: any): void {
   // wrapped defensively: the Cordis context throws an AccessError if a host
   // somehow lacks it, and that must not abort the whole activation — the panel
   // and review card still register and the card falls back to the editor.
-  let openReviewTab: ((params: { file: string; line?: number }) => boolean) | undefined
+  let openReviewTab: ((params: { file: string; line?: number; end?: number; hostId?: string }) => boolean) | undefined
   try {
     const sidebarRight: any = (ctx as any).sidebarRight
     if (typeof sidebarRight?.openTab === 'function') {
@@ -98,16 +98,22 @@ export function apply(ctx: any): void {
       id: 'just-edit-review',
       target: 'file',
       order: 60,
-      resolve: (target: { sessionId?: unknown; path?: unknown; line?: unknown }) => {
+      resolve: (target: { sessionId?: unknown; path?: unknown; line?: unknown; hostId?: unknown }) => {
         if (typeof target?.path !== 'string' || !isManuscriptPath(target.path)) return []
         return [{
           id: 'just-edit-review.open',
           label: t('menu.open'),
           run: () => {
-            // Menu targets carry absolute paths since 0.4.0; the panel tracks
-            // manuscripts relative to the Session root.
-            const file = relativizePath(sessionWorkingDirectory(ctx.sessions, target.sessionId), target.path)
-            openReviewTab?.({ file, line: typeof target.line === 'number' ? target.line : undefined })
+            // Menu targets carry absolute paths and, for a Session running its
+            // tool calls on a remote execution host, that host's handle. Match
+            // the panel's own root when the host agrees; otherwise keep the
+            // absolute path and route the read to the named host.
+            const host = typeof target.hostId === 'string' && target.hostId !== '' ? target.hostId : undefined
+            const workspace = sessionWorkspace(ctx.sessions, target.sessionId)
+            const file = host !== undefined && host !== workspace?.hostId
+              ? target.path as string
+              : relativizePath(workspace?.root, target.path as string)
+            openReviewTab?.({ file, line: typeof target.line === 'number' ? target.line : undefined, hostId: host })
           },
         }]
       },

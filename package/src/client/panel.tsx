@@ -8,7 +8,7 @@ import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
-import { parseFileResource, relativizePath, sessionWorkingDirectory } from './fs.ts'
+import { parseFileResource, relativizePath, sessionWorkspace } from './fs.ts'
 import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
@@ -101,9 +101,11 @@ export function ReviewPanel(props: any): React.ReactNode {
         remote: deps.remote as any,
         sessionId,
         t,
-        // The 0.4.0+ file wire is absolute-location based; the store keeps
-        // workspace-relative identities and joins this root at each call.
-        root: sessionWorkingDirectory(deps.sessions, sessionId),
+        // The 0.4.0+ file wire is absolute-location based and names the
+        // execution host; the store keeps workspace-relative identities and
+        // resolves root+host fresh at every call (a Session can move its tool
+        // calls to a remote execution host while the panel stays open).
+        workspace: () => sessionWorkspace(deps.sessions, sessionId),
       }),
       { key: sessionId },
     )
@@ -188,15 +190,22 @@ export function ReviewPanel(props: any): React.ReactNode {
     const nav = tabInfo?.tab?.navigation
     if (nav === undefined || typeof nav.revision !== 'number' || nav.revision === navSeen.current) return
     navSeen.current = nav.revision
-    const params = nav.params as { file?: unknown; line?: unknown } | undefined
+    const params = nav.params as { file?: unknown; line?: unknown; hostId?: unknown } | undefined
     const fromAddress = parseFileResource(nav.address)
+    // An execution host named by the opener: menu params or `?host=` in the
+    // resource address.
+    const host = typeof params?.hostId === 'string' && params.hostId !== '' ? params.hostId : fromAddress?.hostId
+    const workspace = sessionWorkspace(deps.sessions, sessionId)
     const file = typeof params?.file === 'string' && params.file !== ''
       ? params.file
       : fromAddress !== undefined
-        ? relativizePath(sessionWorkingDirectory(deps.sessions, sessionId), fromAddress.path)
+        // Same host as the panel's Session: track the manuscript by its
+        // root-relative path. Another execution host: that host's root is
+        // unknown here, so keep the absolute path and route the read to it.
+        ? (host !== undefined && host !== workspace?.hostId ? fromAddress.path : relativizePath(workspace?.root, fromAddress.path))
         : undefined
     if (typeof file !== 'string' || file === '') return
-    store.open(file)
+    store.open(file, host === undefined ? undefined : { hostId: host })
     if (typeof params?.line === 'number' && Number.isInteger(params.line) && params.line >= 1) {
       jumpRef.current = { path: file, line: params.line }
     }

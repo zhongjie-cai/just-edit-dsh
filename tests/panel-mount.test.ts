@@ -72,7 +72,7 @@ function makeRemote() {
 }
 
 /** Mount the registered panel; returns handles for driving and cleanup. */
-async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean }) {
+async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean; execHost?: { id: string; cwd: string } }) {
   const { zh } = await import('../package/src/client/locales.ts')
   const { apply } = await import('../package/src/client/index.ts')
   const t = (k: string) => zh[k] ?? k
@@ -117,6 +117,13 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
         session: {
           // 0.3.0-rc.4+: the held Session exposes the root directly.
           workingDirectory: () => '/w',
+          // A Session whose tool calls run on a remote execution host carries
+          // this projection; the panel must read files from that host.
+          ...(opts?.execHost === undefined ? {} : {
+            projections: {
+              faceOf: (key: string) => ({ getSnapshot: () => (key === 'workingDirectoryHost' ? opts.execHost : undefined) }),
+            },
+          }),
           prompt: async (content: { type: string; text: string }[], mode: string) => {
             prompts.push(content[0].text)
             promptModes.push(mode)
@@ -667,6 +674,43 @@ describe('panel mount', () => {
     await flush()
     expect(host.querySelector('h1')?.textContent).toBe('第一章')
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    await cleanup()
+  })
+
+  it('reads manuscripts from the Session remote execution host', async () => {
+    const seen: Array<{ path: string; hostId?: string }> = []
+    const remote = {
+      async list(_s: unknown, location: { path: string; hostId?: string }) {
+        seen.push(location)
+        if (location.path === '/rw') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
+        if (location.path === '/rw/novel') return { ok: true, value: { path: 'novel', entries: [{ name: 'ch01.md', type: 'file' as const }], truncated: false } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async read(_s: unknown, location: { path: string; hostId?: string }) {
+        seen.push(location)
+        if (location.path !== '/rw/novel/ch01.md') return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+        return { ok: true, value: { absolutePath: '/rw/novel/ch01.md', version: 'v1', offset: 1, text: DOC, lines: DOC.split('\n').length, eof: true } }
+      },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _l: { path: string; hostId?: string }, signal?: AbortSignal) {
+        return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
+      },
+    }
+    const { host, t, flush, cleanup, click, setNav } = await mountPanel(remote as never, { execHost: { id: 'exec1', cwd: '/rw' } })
+
+    // A chat link on that Session: its address names the host with `?host=`.
+    setNav({ revision: 1, address: 'dsh-resource://file/session/s1/%2Frw%2Fnovel%2Fch01.md?host=exec1', params: { line: 3 } })
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+
+    expect(host.querySelector('h1')?.textContent).toBe('第一章')
+    // Tracked relative to the host's root, not the raw absolute path.
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    const fileCalls = seen.filter(l => l.path.endsWith('ch01.md'))
+    expect(fileCalls.length, 'the document was read').toBeGreaterThan(0)
+    expect(fileCalls.every(l => l.hostId === 'exec1'), 'every file call named the execution host').toBe(true)
     await cleanup()
   })
 
