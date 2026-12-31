@@ -1106,6 +1106,42 @@ function ReviewPanel(props) {
   const queuedCount = (snap?.pendingSubmissions ?? []).filter(
     (p) => typeof p.text === "string" && p.text.startsWith(`\u3010${t("prompt.tag")}`)
   ).length;
+  const imgCache = (0, import_react2.useRef)(/* @__PURE__ */ new Map());
+  const imgPending = (0, import_react2.useRef)(/* @__PURE__ */ new Set());
+  const [imgTick, setImgTick] = (0, import_react2.useState)(0);
+  (0, import_react2.useEffect)(() => {
+    const cache = imgCache.current;
+    cache.clear();
+    return () => {
+      for (const url of cache.values()) URL.revokeObjectURL(url);
+      cache.clear();
+    };
+  }, [st.current]);
+  const resolveImage = (0, import_react2.useCallback)((relUrl) => {
+    const doc = st.doc;
+    if (doc === void 0) return void 0;
+    const key = `${doc.absolutePath}|${relUrl}`;
+    const hit = imgCache.current.get(key);
+    if (hit !== void 0) return hit;
+    if (!imgPending.current.has(key)) {
+      imgPending.current.add(key);
+      void (async () => {
+        try {
+          const r = await deps.remote.readBytes(sessionId, relUrl, { baseFile: doc.absolutePath });
+          if (r?.ok !== true || r.value?.data === void 0) return;
+          const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data);
+          const type = imageMime(relUrl);
+          if (type === void 0 || bytes.length === 0) return;
+          imgCache.current.set(key, URL.createObjectURL(new Blob([bytes], { type })));
+          setImgTick((n) => n + 1);
+        } catch {
+        } finally {
+          imgPending.current.delete(key);
+        }
+      })();
+    }
+    return void 0;
+  }, [st.doc, deps, sessionId]);
   const rootRef = (0, import_react2.useRef)(null);
   const bodyRef = (0, import_react2.useRef)(null);
   const selbarRef = (0, import_react2.useRef)(null);
@@ -1280,8 +1316,8 @@ function ReviewPanel(props) {
     return set;
   }, [st.changedRanges, st.blocks]);
   const docEl = (0, import_react2.useMemo)(
-    () => renderBlocks(st.blocks, { changedStarts }),
-    [st.blocks, changedStarts]
+    () => renderBlocks(st.blocks, { changedStarts, resolveImage }),
+    [st.blocks, changedStarts, resolveImage, imgTick]
   );
   const recordAnchor = (0, import_react2.useCallback)(() => {
     const body = bodyRef.current;
@@ -1385,6 +1421,28 @@ function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+function imageMime(path) {
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  switch (ext) {
+    case "png":
+      return "image/png";
+    case "jpg":
+    case "jpeg":
+      return "image/jpeg";
+    case "gif":
+      return "image/gif";
+    case "webp":
+      return "image/webp";
+    case "bmp":
+      return "image/bmp";
+    case "svg":
+      return "image/svg+xml";
+    case "avif":
+      return "image/avif";
+    default:
+      return void 0;
+  }
 }
 
 // package/src/client/title.tsx

@@ -65,6 +65,44 @@ export function ReviewPanel(props: any): React.ReactNode {
     (p: { text?: string }) => typeof p.text === 'string' && p.text.startsWith(`【${t('prompt.tag')}`),
   ).length
 
+  // Local image previews: bytes via readBytes → object URLs, cached while the
+  // document is open and revoked on switch/unmount. Remote URLs stay as text.
+  const imgCache = useRef(new Map<string, string>())
+  const imgPending = useRef(new Set<string>())
+  const [imgTick, setImgTick] = useState(0)
+  useEffect(() => {
+    const cache = imgCache.current
+    cache.clear()
+    return () => {
+      for (const url of cache.values()) URL.revokeObjectURL(url)
+      cache.clear()
+    }
+  }, [st.current])
+  const resolveImage = useCallback((relUrl: string): string | undefined => {
+    const doc = st.doc
+    if (doc === undefined) return undefined
+    const key = `${doc.absolutePath}|${relUrl}`
+    const hit = imgCache.current.get(key)
+    if (hit !== undefined) return hit
+    if (!imgPending.current.has(key)) {
+      imgPending.current.add(key)
+      void (async () => {
+        try {
+          const r = await (deps.remote as { readBytes?: (s: unknown, p: string, o: { baseFile?: string }) => Promise<{ ok: boolean; value?: { data?: Uint8Array | number[] } }> }).readBytes(sessionId, relUrl, { baseFile: doc.absolutePath })
+          if (r?.ok !== true || r.value?.data === undefined) return
+          const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data)
+          const type = imageMime(relUrl)
+          if (type === undefined || bytes.length === 0) return
+          imgCache.current.set(key, URL.createObjectURL(new Blob([bytes], { type })))
+          setImgTick(n => n + 1)
+        } catch { /* unreadable image keeps the text placeholder */ } finally {
+          imgPending.current.delete(key)
+        }
+      })()
+    }
+    return undefined
+  }, [st.doc, deps, sessionId])
+
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const selbarRef = useRef<HTMLDivElement | null>(null)
@@ -256,8 +294,8 @@ export function ReviewPanel(props: any): React.ReactNode {
 
   // Render the document memoized: status ticks must not re-render long books.
   const docEl = useMemo(
-    () => renderBlocks(st.blocks, { changedStarts }),
-    [st.blocks, changedStarts],
+    () => renderBlocks(st.blocks, { changedStarts, resolveImage }),
+    [st.blocks, changedStarts, resolveImage, imgTick],
   )
 
   const recordAnchor = useCallback((): void => {
@@ -462,4 +500,19 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+/** MIME type for inline image previews, by extension; undefined = not previewable. */
+function imageMime(path: string): string | undefined {
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+  switch (ext) {
+    case 'png': return 'image/png'
+    case 'jpg': case 'jpeg': return 'image/jpeg'
+    case 'gif': return 'image/gif'
+    case 'webp': return 'image/webp'
+    case 'bmp': return 'image/bmp'
+    case 'svg': return 'image/svg+xml'
+    case 'avif': return 'image/avif'
+    default: return undefined
+  }
 }

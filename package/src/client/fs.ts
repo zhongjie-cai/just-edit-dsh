@@ -47,6 +47,7 @@ export interface FilesRemote {
   list(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ path: string; entries: readonly { name: string; type: 'file' | 'directory' | 'other'; size?: number }[]; truncated: boolean }>>
   read(sessionId: unknown, path: string, range: { offset?: number; limit?: number }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; text: string; lines: number; eof: boolean; bytes?: number }>>
   stat(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; bytes?: number }>>
+  readBytes(sessionId: unknown, path: string, options: { baseFile?: string; range?: { offset: number; length: number } }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; data: Uint8Array | number[]; eof: boolean; bytes?: number }>>
   changes(sessionId: unknown, path: string, signal?: AbortSignal): AsyncIterable<{ kind: 'ready' } | { kind: 'change'; change: { absolutePath: string; version?: string; absent?: true } }>
 }
 
