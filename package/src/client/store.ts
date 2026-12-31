@@ -30,6 +30,8 @@ export interface PanelState {
   watching: boolean
   /** Line ranges changed by the most recent refresh (for flashing). */
   changedRanges: { start: number; end: number }[]
+  /** Scroll offset to apply once after a restored open (consumed by the view). */
+  restoreScroll?: number
 }
 
 /** Constructor dependencies. */
@@ -48,6 +50,7 @@ export interface StoreHandle {
   refreshList: () => void
   open: (path: string) => void
   retry: () => void
+  saveScroll: (top: number) => void
   dispose: () => void
 }
 
@@ -130,18 +133,31 @@ export function createStore(deps: StoreDeps): StoreHandle {
   }
 
   // ---- document ----
+  let lastScroll = 0
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined
   function persistCurrent(path: string | undefined): void {
     try {
       if (path === undefined) localStorage.removeItem(storageKey())
-      else localStorage.setItem(storageKey(), JSON.stringify({ path }))
+      else localStorage.setItem(storageKey(), JSON.stringify({ path, scrollTop: lastScroll }))
     } catch { /* storage may be unavailable; persistence is best-effort (P1) */ }
   }
 
-  async function openDoc(path: string, silent: boolean): Promise<void> {
+  function saveScroll(top: number): void {
+    lastScroll = top
+    clearTimeout(scrollTimer)
+    scrollTimer = setTimeout(() => {
+      if (!disposed && state.current !== undefined) persistCurrent(state.current)
+    }, 700)
+  }
+
+  async function openDoc(path: string, silent: boolean, restoreTop?: number): Promise<void> {
     const run = ++docRun
     docAbort?.abort()
     docAbort = new AbortController()
-    if (!silent) publish({ current: path, docStatus: 'loading', docError: undefined, changedRanges: [] })
+    if (!silent) {
+      lastScroll = restoreTop ?? 0
+      publish({ current: path, docStatus: 'loading', docError: undefined, changedRanges: [], restoreScroll: restoreTop })
+    }
     try {
       const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined)
       if (run !== docRun || disposed) return
@@ -170,6 +186,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
         publish({
           current: path, docStatus: 'ready', doc: result.value, blocks: parsed.blocks,
           frontmatter: parsed.frontmatter, docError: undefined, changedRanges: [],
+          restoreScroll: restoreTop,
         })
         persistCurrent(path)
         startWatch(result.value.absolutePath)
@@ -227,8 +244,8 @@ export function createStore(deps: StoreDeps): StoreHandle {
   try {
     const saved = localStorage.getItem(storageKey())
     if (saved !== null) {
-      const parsed = JSON.parse(saved) as { path?: string }
-      if (typeof parsed.path === 'string') void openDoc(parsed.path, false)
+      const parsed = JSON.parse(saved) as { path?: string; scrollTop?: number }
+      if (typeof parsed.path === 'string') void openDoc(parsed.path, false, typeof parsed.scrollTop === 'number' ? parsed.scrollTop : undefined)
     }
   } catch { /* ignore malformed storage */ }
 
@@ -240,6 +257,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     refreshList: () => { void runList() },
     open: (path) => { void openDoc(path, false) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },
+    saveScroll,
     dispose: () => {
       disposed = true
       listRun++
@@ -252,6 +270,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
       clearTimeout(dirTimer)
       clearTimeout(watchDebounce)
       clearTimeout(flashTimer)
+      clearTimeout(scrollTimer)
       listeners.clear()
     },
   }

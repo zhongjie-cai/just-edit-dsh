@@ -68,6 +68,7 @@ export function ReviewPanel(props: any): React.ReactNode {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const selbarRef = useRef<HTMLDivElement | null>(null)
+  const appliedRestore = useRef<string | undefined>()
   const [selMenu, setSelMenu] = useState<SelMenu | undefined>()
   const [dialog, setDialog] = useState<DialogState | undefined>()
   const [showList, setShowList] = useState(false)
@@ -286,7 +287,10 @@ export function ReviewPanel(props: any): React.ReactNode {
     let raf = 0
     const onScroll = (): void => {
       cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(recordAnchor)
+      raf = requestAnimationFrame(() => {
+        recordAnchor()
+        if (bodyRef.current !== null) store.saveScroll(bodyRef.current.scrollTop)
+      })
     }
     body.addEventListener('scroll', onScroll, { passive: true })
     recordAnchor()
@@ -294,7 +298,28 @@ export function ReviewPanel(props: any): React.ReactNode {
       body.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(raf)
     }
-  }, [st.blocks, recordAnchor])
+  }, [st.blocks, recordAnchor, store])
+
+  // Apply the remembered scroll offset once per restored open.
+  useEffect(() => {
+    if (st.docStatus !== 'ready' || st.restoreScroll === undefined || st.current === undefined) return
+    const key = `${st.current}:${st.restoreScroll}`
+    if (appliedRestore.current === key) return
+    appliedRestore.current = key
+    const body = bodyRef.current
+    if (body !== null) body.scrollTop = st.restoreScroll
+  }, [st.docStatus, st.restoreScroll, st.current])
+
+  // Jump the viewport to the first changed block (from the "updated" toast).
+  const jumpToFirstChange = (): void => {
+    const body = bodyRef.current
+    if (body === null || st.changedRanges.length === 0) return
+    const range = st.changedRanges[0]
+    const block = st.blocks.find(b => b.start <= range.end && b.end >= range.start)
+    if (block === undefined) return
+    const el = body.querySelector(`[data-je-s="${block.start}"]`)
+    if (el !== null) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
 
   return (
     <div className="je-root" data-je-panel ref={rootRef}>
@@ -384,7 +409,12 @@ export function ReviewPanel(props: any): React.ReactNode {
       </div>
 
       {st.refreshedAt !== undefined && now - st.refreshedAt < toastTtl && (
-        <div className="je-toast" role="status">{t('status.updated')}</div>
+        <div className="je-toast" role="status">
+          {t('status.updated')}
+          {st.changedRanges.length > 0 && (
+            <button type="button" className="je-btn" onClick={jumpToFirstChange}>{t('status.viewChanges')}</button>
+          )}
+        </div>
       )}
 
       {selMenu !== undefined && (

@@ -120,7 +120,7 @@ describe('built client bundle activation', () => {
   it('locale keys used by the panel all exist in both dictionaries', () => {
     const r = activate()
     const used = [
-      'tab.title', 'guide.title', 'guide.description', 'status.idle', 'status.running', 'status.updated', 'status.queued',
+      'tab.title', 'guide.title', 'guide.description', 'status.idle', 'status.running', 'status.updated', 'status.viewChanges', 'status.queued',
       'watch.on', 'watch.off', 'list.title', 'list.loading', 'list.empty', 'list.error', 'list.retry', 'list.truncated',
       'list.close', 'list.partialErrors', 'doc.notSelected', 'doc.loading', 'doc.missing', 'doc.truncated', 'doc.reload',
       'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.adjust', 'action.delete', 'dialog.title',
