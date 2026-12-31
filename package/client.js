@@ -109,6 +109,7 @@ var zh = {
   "settings.on": "\u5F00",
   "settings.off": "\u5173",
   "menu.open": "\u7528\u5BA1\u9605\u9762\u677F\u6253\u5F00",
+  "link.anchor": "\u8DF3\u8F6C\u5230\u6807\u9898",
   "prompt.tag": "\u7A3F\u4EF6\u5BA1\u9605",
   "prompt.file": "\u6587\u4EF6",
   "prompt.lines": "\u7EA6\u7B2C",
@@ -185,6 +186,7 @@ var en = {
   "settings.on": "On",
   "settings.off": "Off",
   "menu.open": "Open in review panel",
+  "link.anchor": "Jump to heading",
   "prompt.tag": "Manuscript review",
   "prompt.file": "File",
   "prompt.lines": "around lines",
@@ -781,7 +783,24 @@ function classifyUrl(url) {
 
 // package/src/client/markdown/render.tsx
 function renderBlocks(blocks, opts = {}) {
-  return blocks.map((block, index) => renderBlock(block, index, opts));
+  return renderWithSlugs(blocks, opts, /* @__PURE__ */ new Map());
+}
+function headingSlug(text) {
+  const slug = text.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, " ").trim().replace(/\s+/g, "-");
+  return slug === "" ? "section" : slug;
+}
+function uniqueSlug(seen2, text) {
+  const base = headingSlug(text);
+  const count = seen2.get(base);
+  if (count === void 0) {
+    seen2.set(base, 0);
+    return base;
+  }
+  seen2.set(base, count + 1);
+  return `${base}-${count + 1}`;
+}
+function renderWithSlugs(blocks, opts, seen2) {
+  return blocks.map((block, index) => renderBlock(block, index, opts, seen2));
 }
 function blockProps(block, opts) {
   return {
@@ -790,10 +809,18 @@ function blockProps(block, opts) {
     ...opts.changedStarts?.has(block.start) === true ? { "data-je-changed": 1 } : {}
   };
 }
-function renderBlock(block, key, opts) {
+function renderBlock(block, key, opts, seen2) {
   switch (block.kind) {
-    case "heading":
-      return import_react.default.createElement(`h${Math.min(6, block.level)}`, { key, className: `je-h je-h${block.level}`, ...blockProps(block, opts) }, ...renderInline(parseInline(block.text), opts));
+    case "heading": {
+      const slug = uniqueSlug(seen2, block.text);
+      return import_react.default.createElement(`h${Math.min(6, block.level)}`, {
+        key,
+        className: `je-h je-h${block.level}`,
+        id: slug,
+        "data-je-slug": slug,
+        ...blockProps(block, opts)
+      }, ...renderInline(parseInline(block.text), opts));
+    }
     case "paragraph":
       return import_react.default.createElement("p", { key, className: "je-p", ...blockProps(block, opts) }, ...block.lines.flatMap((line, i) => [
         ...i > 0 ? [import_react.default.createElement("br", { key: `br${i}` })] : [],
@@ -808,7 +835,7 @@ function renderBlock(block, key, opts) {
     case "hr":
       return import_react.default.createElement("hr", { key, className: "je-hr", ...blockProps(block, opts) });
     case "quote":
-      return import_react.default.createElement("blockquote", { key, className: "je-bq", ...blockProps(block, opts) }, renderBlocks(block.children, opts));
+      return import_react.default.createElement("blockquote", { key, className: "je-bq", ...blockProps(block, opts) }, renderWithSlugs(block.children, opts, seen2));
     case "list":
       return renderList(block, key, opts);
     case "table":
@@ -822,7 +849,7 @@ function renderList(list, key, opts) {
     { key, className: "je-list", ...blockProps(list, opts) },
     list.items.map((item, i) => {
       const single = item.content.length === 1 && item.content[0].kind === "paragraph" ? item.content[0].lines : void 0;
-      const body = single !== void 0 ? single.flatMap((line, j) => [...j > 0 ? [import_react.default.createElement("br", { key: `br${j}` })] : [], ...renderInline(parseInline(line), opts)]) : renderBlocks(item.content, opts);
+      const body = single !== void 0 ? single.flatMap((line, j) => [...j > 0 ? [import_react.default.createElement("br", { key: `br${j}` })] : [], ...renderInline(parseInline(line), opts)]) : renderWithSlugs(item.content, opts, seen);
       return import_react.default.createElement(
         "li",
         { key: i, className: "je-li", ...blockProps(item, opts) },
@@ -1421,9 +1448,44 @@ function ReviewPanel(props) {
     }
     return void 0;
   }, [st.doc, deps, sessionId]);
+  const rootRef = (0, import_react2.useRef)(null);
+  const bodyRef = (0, import_react2.useRef)(null);
+  const selbarRef = (0, import_react2.useRef)(null);
+  const appliedRestore = (0, import_react2.useRef)();
+  const [selMenu, setSelMenu] = (0, import_react2.useState)();
+  const [dialog, setDialog] = (0, import_react2.useState)();
+  const [showList, setShowList] = (0, import_react2.useState)(false);
+  const listAutoOpened = (0, import_react2.useRef)(false);
+  const revealSlug = (0, import_react2.useCallback)((slug) => {
+    const body = bodyRef.current;
+    if (body === null) return;
+    for (const el of Array.from(body.querySelectorAll("[data-je-slug]"))) {
+      if (el.getAttribute("data-je-slug") !== slug) continue;
+      try {
+        el.scrollIntoView({ block: "start", behavior: "smooth" });
+      } catch {
+      }
+      el.classList.add("je-jump-flash");
+      setTimeout(() => el.classList.remove("je-jump-flash"), 1600);
+      return;
+    }
+  }, []);
   const resolveLink = (0, import_react2.useCallback)((url) => {
+    if (url.startsWith("#")) {
+      let slug = url.slice(1);
+      try {
+        slug = decodeURIComponent(slug);
+      } catch {
+      }
+      if (slug === "") return void 0;
+      const heading = st.blocks.find((b) => b.kind === "heading" && headingSlug(b.text) === slug);
+      return {
+        title: `${t("link.anchor")} \xB7 ${heading?.text ?? slug}`,
+        open: () => revealSlug(slug)
+      };
+    }
     const doc = st.doc;
-    if (doc === void 0 || url.startsWith("#")) return void 0;
+    if (doc === void 0) return void 0;
     const workspace = sessionWorkspace(deps.sessions, sessionId);
     const target = resolveDocLink(doc.absolutePath, url, workspace?.root);
     if (target === void 0) return void 0;
@@ -1437,15 +1499,7 @@ function ReviewPanel(props) {
         } else deps.openResource?.(fileAddress(sessionId, target, hostId));
       }
     };
-  }, [st.doc, deps, sessionId, store]);
-  const rootRef = (0, import_react2.useRef)(null);
-  const bodyRef = (0, import_react2.useRef)(null);
-  const selbarRef = (0, import_react2.useRef)(null);
-  const appliedRestore = (0, import_react2.useRef)();
-  const [selMenu, setSelMenu] = (0, import_react2.useState)();
-  const [dialog, setDialog] = (0, import_react2.useState)();
-  const [showList, setShowList] = (0, import_react2.useState)(false);
-  const listAutoOpened = (0, import_react2.useRef)(false);
+  }, [st.doc, st.blocks, deps, sessionId, store, revealSlug, t]);
   const tabInfo = useTabInfo !== void 0 ? useTabInfo() : void 0;
   const navSeen = (0, import_react2.useRef)(0);
   const jumpRef = (0, import_react2.useRef)();

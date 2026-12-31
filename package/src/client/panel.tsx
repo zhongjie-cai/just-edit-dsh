@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import styles from './panel.module.css'
 import { createStore } from './store.ts'
 import type { PanelState, StoreHandle } from './store.ts'
-import { renderBlocks } from './markdown/render.tsx'
+import { headingSlug, renderBlocks } from './markdown/render.tsx'
 import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
@@ -170,14 +170,48 @@ export function ReviewPanel(props: any): React.ReactNode {
     return undefined
   }, [st.doc, deps, sessionId])
 
-  // Manuscript-internal links become followable: a relative target resolves
-  // against the linking document, a leading `/` against the workspace root.
-  // A manuscript opens right here (keeping the panel's relative identity);
-  // anything else hands the resource address to the right Sidebar, where the
-  // built-in preview (or this panel, when it is claiming files) takes it.
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const selbarRef = useRef<HTMLDivElement | null>(null)
+  const appliedRestore = useRef<string | undefined>()
+  const [selMenu, setSelMenu] = useState<SelMenu | undefined>()
+  const [dialog, setDialog] = useState<DialogState | undefined>()
+  const [showList, setShowList] = useState(false)
+  const listAutoOpened = useRef(false)
+
+  // Reveal an in-document anchor: scroll its heading into view and flash it,
+  // the same affordance a cross-file jump gets.
+  const revealSlug = useCallback((slug: string): void => {
+    const body = bodyRef.current
+    if (body === null) return
+    for (const el of Array.from(body.querySelectorAll<HTMLElement>('[data-je-slug]'))) {
+      if (el.getAttribute('data-je-slug') !== slug) continue
+      try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }) } catch { /* no-op: reveal best-effort */ }
+      el.classList.add('je-jump-flash')
+      setTimeout(() => el.classList.remove('je-jump-flash'), 1600)
+      return
+    }
+  }, [])
+
+  // Manuscript-internal links become followable: `#anchor` scrolls to that
+  // heading; a relative target resolves against the linking document, a
+  // leading `/` against the workspace root. A manuscript opens right here
+  // (keeping the panel's relative identity); anything else hands the resource
+  // address to the right Sidebar, where the built-in preview (or this panel,
+  // when it is claiming files) takes it.
   const resolveLink = useCallback((url: string): { title: string; open: () => void } | undefined => {
+    if (url.startsWith('#')) {
+      let slug = url.slice(1)
+      try { slug = decodeURIComponent(slug) } catch { /* keep the raw text */ }
+      if (slug === '') return undefined
+      const heading = st.blocks.find(b => b.kind === 'heading' && headingSlug(b.text) === slug)
+      return {
+        title: `${t('link.anchor')} · ${heading?.text ?? slug}`,
+        open: () => revealSlug(slug),
+      }
+    }
     const doc = st.doc
-    if (doc === undefined || url.startsWith('#')) return undefined
+    if (doc === undefined) return undefined
     const workspace = sessionWorkspace(deps.sessions, sessionId)
     const target = resolveDocLink(doc.absolutePath, url, workspace?.root)
     if (target === undefined) return undefined
@@ -191,16 +225,7 @@ export function ReviewPanel(props: any): React.ReactNode {
         } else deps.openResource?.(fileAddress(sessionId, target, hostId))
       },
     }
-  }, [st.doc, deps, sessionId, store])
-
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const bodyRef = useRef<HTMLDivElement | null>(null)
-  const selbarRef = useRef<HTMLDivElement | null>(null)
-  const appliedRestore = useRef<string | undefined>()
-  const [selMenu, setSelMenu] = useState<SelMenu | undefined>()
-  const [dialog, setDialog] = useState<DialogState | undefined>()
-  const [showList, setShowList] = useState(false)
-  const listAutoOpened = useRef(false)
+  }, [st.doc, st.blocks, deps, sessionId, store, revealSlug, t])
 
   // Navigation from openers outside the panel:
   //  - the chat card / in-message chip: openTab('just-edit-review', { params:

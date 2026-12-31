@@ -71,6 +71,7 @@ export const zh: Record<string, string> = {
   'settings.on': '开',
   'settings.off': '关',
   'menu.open': '用审阅面板打开',
+  'link.anchor': '跳转到标题',
 
   'prompt.tag': '稿件审阅',
   'prompt.file': '文件',
@@ -155,6 +156,7 @@ export const en: Record<string, string> = {
   'settings.on': 'On',
   'settings.off': 'Off',
   'menu.open': 'Open in review panel',
+  'link.anchor': 'Jump to heading',
 
   'prompt.tag': 'Manuscript review',
   'prompt.file': 'File',

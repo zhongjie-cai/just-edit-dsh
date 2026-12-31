@@ -721,7 +721,7 @@ describe('panel mount', () => {
   })
 
   it('follows a relative file link inside a manuscript and hands other types to the Sidebar', async () => {
-    const TEXT = '# 第一章\n\n见 [下一章](ch02.md) 与 [设计图](../design/spec.md)。\n'
+    const TEXT = '# 第一章\n\n见 [下一章](ch02.md)、[设计](../design/spec.md) 与 [小节](#第二节)。\n\n## 第二节\n\n结尾。\n'
     const TEXT2 = '# 第二章\n\n回到 [截图](shot.png)。\n'
     const remote = {
       async list(_s: unknown, location: { path: string }) {
@@ -749,6 +749,12 @@ describe('panel mount', () => {
     const next = host.querySelector('a.je-a-file[data-je-href="/w/novel/ch02.md"]')
     expect(next, 'a relative link must be followable, not just styled').toBeTruthy()
     expect(host.querySelector('a.je-a-file[data-je-href="/w/design/spec.md"]'), '../ resolves from the document').toBeTruthy()
+
+    // An in-document anchor is followable too: it reveals its heading.
+    const anchor = host.querySelector('a.je-a-file[data-je-href$="第二节"]')
+    expect(anchor, 'a #anchor link gets the same affordance').toBeTruthy()
+    await click(anchor!)
+    expect(host.querySelector('h2.je-jump-flash'), 'the target heading is flashed').toBeTruthy()
 
     // Clicking switches the panel, tracked by its workspace-relative identity.
     await click(next!)

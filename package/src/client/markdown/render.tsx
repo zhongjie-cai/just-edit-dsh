@@ -27,7 +27,37 @@ export interface MdRenderOptions {
  * @returns the document body element.
  */
 export function renderBlocks(blocks: MdBlock[], opts: MdRenderOptions = {}): ReactNode {
-  return blocks.map((block, index) => renderBlock(block, index, opts))
+  return renderWithSlugs(blocks, opts, new Map())
+}
+
+/**
+ * A heading's anchor slug: letters, numbers, `-`/`_` and any script (CJK
+ * included) survive; everything else — markup, commas, dots — collapses to a
+ * single `-`. An all-punctuation heading falls back to `section`, and repeats
+ * get `-1`, `-2` suffixes.
+ */
+export function headingSlug(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}_-]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, '-')
+  return slug === '' ? 'section' : slug
+}
+
+function uniqueSlug(seen: Map<string, number>, text: string): string {
+  const base = headingSlug(text)
+  const count = seen.get(base)
+  if (count === undefined) {
+    seen.set(base, 0)
+    return base
+  }
+  seen.set(base, count + 1)
+  return `${base}-${count + 1}`
+}
+
+function renderWithSlugs(blocks: MdBlock[], opts: MdRenderOptions, seen: Map<string, number>): ReactNode {
+  return blocks.map((block, index) => renderBlock(block, index, opts, seen))
 }
 
 function blockProps(block: { start: number; end: number }, opts: MdRenderOptions): Record<string, string | number> {
@@ -38,10 +68,20 @@ function blockProps(block: { start: number; end: number }, opts: MdRenderOptions
   }
 }
 
-function renderBlock(block: MdBlock, key: number, opts: MdRenderOptions): ReactNode {
+function renderBlock(block: MdBlock, key: number, opts: MdRenderOptions, seen: Map<string, number>): ReactNode {
   switch (block.kind) {
-    case 'heading':
-      return React.createElement(`h${Math.min(6, block.level)}`, { key, className: `je-h je-h${block.level}`, ...blockProps(block, opts) }, ...renderInline(parseInline(block.text), opts))
+    case 'heading': {
+      // `id` answers an in-document anchor; the attribute form survives a
+      // duplicate or unusual heading and is what the reveal code selects on.
+      const slug = uniqueSlug(seen, block.text)
+      return React.createElement(`h${Math.min(6, block.level)}`, {
+        key,
+        className: `je-h je-h${block.level}`,
+        id: slug,
+        'data-je-slug': slug,
+        ...blockProps(block, opts),
+      }, ...renderInline(parseInline(block.text), opts))
+    }
     case 'paragraph':
       return React.createElement('p', { key, className: 'je-p', ...blockProps(block, opts) }, ...block.lines.flatMap((line, i) => [
         ...(i > 0 ? [React.createElement('br', { key: `br${i}` })] : []),
@@ -53,7 +93,7 @@ function renderBlock(block: MdBlock, key: number, opts: MdRenderOptions): ReactN
     case 'hr':
       return React.createElement('hr', { key, className: 'je-hr', ...blockProps(block, opts) })
     case 'quote':
-      return React.createElement('blockquote', { key, className: 'je-bq', ...blockProps(block, opts) }, renderBlocks(block.children, opts))
+      return React.createElement('blockquote', { key, className: 'je-bq', ...blockProps(block, opts) }, renderWithSlugs(block.children, opts, seen))
     case 'list':
       return renderList(block, key, opts)
     case 'table':
@@ -70,7 +110,7 @@ function renderList(list: MdList, key: number, opts: MdRenderOptions): ReactNode
         : undefined
       const body = single !== undefined
         ? single.flatMap((line, j) => [...(j > 0 ? [React.createElement('br', { key: `br${j}` })] : []), ...renderInline(parseInline(line), opts)])
-        : renderBlocks(item.content, opts)
+        : renderWithSlugs(item.content, opts, seen)
       return React.createElement('li', { key: i, className: 'je-li', ...blockProps(item, opts) },
         item.checkbox !== undefined
           ? React.createElement('span', { key: 'c', className: `je-check je-check-${item.checkbox}`, 'aria-hidden': true }, item.checkbox === 'on' ? '☑' : '☐')
