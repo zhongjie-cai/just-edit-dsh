@@ -72,7 +72,7 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 - **原生 UI 视图**不渲染本面板（它是官方 Web 壳的右侧栏标签）。但 `review_request` 写的「【稿件审阅 · 动作】」块与调用卡片在任何客户端都可见，人类可直接在对话里回复 ⇒ 审阅闭环不依赖面板。
 - **DSH Go 外接的非 DSH agent**（codex/qwen 等 ACP agent，`lib/agents/hub.js`）没有 DSH 会话与面板概念，插件不参与，也不应期待工具注册。
 - **令牌生命周期**：`dsh web` 每次启动打印一次性 launch token（写进 `~/.dsh-go/agents/dsh/web.log`），DSH Go 用它换 `dsh-auth-*` cookie；**Host 进程重启即失效**（重连需重新生成，官方 Web 里是「设置 → 远程连接」）。
-- **手机版面**：DSH Go 的手机布局垫片会折叠右侧栏；面板入口在右侧栏开关里，功能不裁剪。
+- **手机版面**：DSH Go 的手机布局垫片会折叠右侧栏（`[data-slot="root"] > _frame:not([data-sidebar-drawer]) > _rightbarCol` 隐藏 ⇒ 面板改走 drawer 开关），功能不裁剪。另外 `@media (pointer: coarse)` 下它会给 main 里的 `button/[role=button]/select/input` 强制 `min-width/min-height: 44px`（官方提供 `data-dsh-adapt="off"` 退出）：**我们的行内跳转芯片已声明退出**（44px 会破坏它在文字行里的排版）；审阅卡片的按钮**不退出**，手机上的大触点更合适。桌面 WebView 无此规则（非 coarse pointer）。
 - 插件对宿主能力全部**防御式读取**（`try/catch` + 能力探测）：缺 `sidebarRight` / `contextMenus` 等面时只是少一个入口，不会整体失效。
 
 ## 5. 分发形式

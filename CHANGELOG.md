@@ -2,6 +2,10 @@
 
 本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
 
+## 0.8.2 — 2026-12-31
+- **DSH Go 手机适配兼容**：行内跳转芯片声明 `data-dsh-adapt="off"`，退出 DSH Go 在 `pointer: coarse` 下对 main 内控件强制的 44×44 触点（会破坏它在文字行里的排版）；审阅卡片的按钮保留适配。文档记录抽屉布局下右侧栏改走 drawer 开关。
+- 文档补充运行时实证：宿主 `Config.listConfigs` 有条目、客户端 `plugins.row.config` 插槽 occupant `active: true`、DSH Go 复用外部 `dsh web` 实例、令牌只随 launch URL 分发（本机无 `~/.dsh/web.token`）。
+
 ## 0.8.1 — 2026-12-31
 - 许可定为 **MIT**（`package/LICENSE`），补 `package/README.md`（npm/插件页向）与仓库 `README.md` 重写。
 - 文档：DSH Go 引擎模型更正为**两类**——移动端本机引擎把官方 DSH 钉在 `0.3.0-rc.2`（`runtime/locks/` + sha256），桌面 "This computer" / SSH 用用户自己安装的 DSH。新增版本门槛的三条路线（当前选 A：只保证 0.4.x）。

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Mount tests: render the real panel (via apply's registered component) in
  * jsdom against a scripted workspaceFiles remote.
  * 1. Primary flow: list → pick a manuscript → rendered document + status.
@@ -932,6 +932,7 @@ describe('panel mount', () => {
     const chip = host3.querySelector('.je-jumpchip') as HTMLButtonElement
     expect(chip, 'chip renders the raw header inline').not.toBeNull()
     expect(chip.textContent).toBe(raw)
+    expect(chip.getAttribute('data-dsh-adapt'), 'opts out of DSH Go phone touch-target resizing').toBe('off')
     await click(chip)
     expect(openedTabs).toEqual([{ kind: 'just-edit-review', params: { file: 'README.md', line: 1, end: 53 } }])
 

@@ -2101,6 +2101,10 @@ function ReviewJumpChip({ node, raw }) {
       className: "je-jumpchip",
       title: hint || void 0,
       disabled: !canJump,
+      // DSH Go's phone layout forces 44x44 touch targets on controls inside the
+      // conversation slot, which would break this inline chip's flow. Opt the
+      // subtree out of that adaptation; the chip keeps its authored geometry.
+      "data-dsh-adapt": "off",
       onClick: () => {
         if (file !== void 0) jumpToReview({ file, line: data.line, end: data.end });
       }
