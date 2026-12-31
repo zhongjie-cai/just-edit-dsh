@@ -1,0 +1,234 @@
+# 设计文档：just-edit 审阅体验 → DSH 插件
+
+> 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.3.0-rc.4` · 兼容目标：dsh-go（见 §9）
+
+## 1. 总体架构
+
+一个 **bundle 包**（`@local/just-edit-review`），内含两半：
+
+```
+┌─────────────────────────────── 浏览器（DSH Web GUI）───────────────────────────────┐
+│  Client 模块（本插件的全部业务逻辑，打包为单个 client.js）                            │
+│                                                                                   │
+│   ┌ 右侧栏 tab「稿件审阅」(React) ────────────────────────────┐                     │
+│   │  文件列表 │ 渲染正文 + 选区动作条 + 描述对话框 │ 状态条      │                     │
+│   └────┬──────────────┬──────────────────┬──────────────────┘                     │
+│        │ 列举/读取/watch               prompt(消息)          running/排队数          │
+│   ctx.remote.workspaceFiles.*    ctx.sessions → ISession          (同一门面)        │
+│        │ (wire)                       │ (wire)                                     │
+└────────┼──────────────────────────────┼─────────────────────────────────────────────┘
+         ▼                              ▼
+   Host: workspaceFiles Service    Host: sessionController Service（会话/agent 循环）
+```
+
+**Host 侧只有一个占位插件行**（`index.js` 导出空 `apply()`）：用于让 Loader 装载这个 bundle 并把 `dsh.client` 模块登记进 Client 模块表。Host 内**没有业务逻辑、没有 HTTP 服务、没有文件遍历**。
+
+```
+┌─ 为什么 Client-first ────────────────────────────────────────────────────────────┐
+│ 1. dsh-go 等 Go 重写的宿主只要保持 Web 客户端与 Remote wire 契约，插件即可复用；   │
+│ 2. 不新增任何 Host 扩展面 → 升级与跨实现风险最小；                                │
+│ 3. 需求闭环（列举/读取/观察/prompt/状态）在现有 wire 契约上全部可达（已核实）。    │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 2. 已核实的宿主接口（DSH 0.3.0-rc.4）
+
+Client 模块可注入的服务/方法（来自对已安装包的源码阅读，实现时再以 `cordis_inspect` 复核签名为准）：
+
+| 能力 | 入口 | 说明 |
+|---|---|---|
+| 文件列举 | `ctx.remote.workspaceFiles.list(sessionId, path, signal)` | 单层目录；递归由插件遍历 |
+| 文本读取(分页) | `ctx.remote.workspaceFiles.read(sessionId, path, { offset }, signal)` | 宿主文档预览同款分页读取 |
+| 字节读取 | `ctx.remote.workspaceFiles.readBytes(sessionId, path, opts, signal)` | 图片渲染用 |
+| 变更观察(流) | `ctx.remote.workspaceFiles.changes(sessionId, path, signal)` | 文件与目录的 watch 帧；宿主 `dsh-api-workspace-files/client` 的 ChangeFeed 即基于它 |
+| 发送消息 | `ctx.sessions` → `ISession.prompt(content, 'queue'\|'steer', signal?)` | content = `[{type:'text',text}]`；与输入框同一通路，消息进入会话日志并在对话流可见 |
+| 会话状态 | `ISession` 快照（`running`、排队提交等）与 `api-session/status` 事件（Client 会话层已折叠） | 面板订阅快照渲染状态条 |
+| UI 挂载 | `ctx.slots.inject('sidebar.right.pane.tab', …)` + `'sidebar.right.pane.tab.title'`；`ctx.sidebarRightTabs.register(definition)` | 与内置 Files/终端/计划等右侧栏 tab 同一模式；tab 体可声明 children 子槽 |
+| 文案 | `ctx.locale.register(ns, { zh, en, … })` | 宿主 i18n |
+
+宿主内置参考实现（可对照源码抄样式与行为，但**不 import**其内部模块）：
+
+- `dsh-client-ui-sidebar-documentpreview`（文件预览 tab 与 MarkdownBody 的排版类名、frontmatter 处理）
+- `dsh-client-ui-sidebar-files`（文件树 + changes 订阅）
+- `dsh-client-ui-plan` / `dsh-client-ui-schedule`（右侧栏 tab 的最小注册样板）
+
+## 3. 包结构与构建
+
+```
+just-edit-dsh/
+├── README.md
+├── docs/REQUIREMENTS.md | DESIGN.md | PLAN.md
+├── package/                     # 可安装 bundle（本地安装 = 链接此目录）
+│   ├── package.json             # dsh.bundle.patch + dsh.client + engines.dsh
+│   ├── cordis.patch.yml         # 插一行 just-edit-review（含 client 登记）
+│   ├── index.js                 # 宿主占位：export function apply() {}
+│   ├── client.js                # ★ esbuild 产物（提交入库，安装无需构建）
+│   ├── icon.svg
+│   ├── locale/en.json zh.json   # meta.title/description/detail
+│   ├── docs/DETAIL.md
+│   └── src/client/…             # TypeScript 源码（见 §4）+ 单测
+├── build.mjs                    # esbuild 构建：src → client.js（含 __ModuleLoader__ 包装）
+└── package.json                 # 仓库级 devDependencies（esbuild、vitest、typescript）
+```
+
+`client.js` 输出格式（浏览器模块加载器契约）：
+
+```js
+window.__ModuleLoader__.load({
+  id: '@local/just-edit-review',
+  factory(require) { /* esbuild 打包体；require('react') 来自宿主模块表 */
+    return { inject: [ … ], apply(ctx) { … } };
+  },
+});
+```
+
+`package.json` 关键字段：
+
+```json
+{
+  "name": "@local/just-edit-review",
+  "engines": { "dsh": "^0.3.0-rc.4" },
+  "exports": { ".": "./index.js", "./client": "./client.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": false }
+  }
+}
+```
+
+## 4. Client 模块内部结构（src/client/）
+
+```
+index.ts        apply(ctx)：注册 tab/文案/服务装配；inject 声明
+store.ts        面板状态机（单 store，useSyncExternalStore 订阅）：
+                会话绑定 → 文件列表 → 当前文档(文本+元数据) → 选区 → 对话框 → 状态
+fs.ts           列举(递归遍历+忽略规则+变更刷新) / 读取(分页聚合+大小上限) / 看门狗(逐文件 changes)
+markdown/       子集 Markdown 解析器（块级，带源行区间）+ React 渲染组件 + 净化规则
+selection.ts    DOM Selection → { text, 起止块, 近似行区间 }；动作条定位（跟随选区矩形）
+prompt.ts       请求组装（模板见 §6）与 ISession.prompt 发送、失败处理
+session.ts      ctx.sessions 会话保留/订阅：running、排队数、错误
+dialog.tsx      描述对话框（自绘 Modal：焦点圈定、Escape、Ctrl+Enter）
+locales.ts      zh/en 文案键
+```
+
+**状态流**：所有异步 IO（列举/读取/watch/prompt）都在 store 的 action 里发生，React 组件只读快照。文档文本、列表、状态各自是不可变快照引用，视图按引用变化重渲染。
+
+## 5. 关键设计决策
+
+**D1 面板挂载 = 右侧栏 tab（`sidebar.right.pane.tab`）**
+与 Files/终端/预览同一体系；tab 的注入回调拿到当前 `sessionId`，天然实现"面板跟随当前会话"。用户可左侧对话、右侧稿件并排——直接满足"agent 执行期间继续审阅"。开放问题 Q2 若选独立整页，可平移为 `main` + `sidebar.panellist` 注册（Forge Review 模式），其余设计不变。
+
+**D2 列举 = `workspaceFiles.list` 递归 + 目录 watch**
+按会话 cwd 根递归（深度上限 12、条目上限 5000、跳过 `.` 开头）。对"列表新鲜度"：对根目录挂一条 `changes` 流，收到目录帧后 800ms 防抖重扫（不用 search 契约，避免依赖 ripgrep 语义、利于 dsh-go 兼容）。
+
+**D3 文档读取 = `read` 分页聚合，上限 1 MiB**
+循环 `read(offset)` 到 EOF；> 1 MiB 截断渲染并提示。文本以 LF 规范化持有（渲染与行区间计算的基础）。
+
+**D4 跟进 = 逐打开文件一条 `changes` 流**
+打开稿件即订阅；切换/关闭即释放（AbortController）。收到 `updated` 帧 → 重新分页读取 → 与旧文本做行级 diff（简单 LCS，上限 8k 行，超限则整体重渲不标记）→ 新文本 + "变化块集合"一次性换引用；被标记的块加 `je-flash` 类闪烁 ~1.6s。`deleted` 帧 → 文件不存在态（保留对话框草稿）。外部编辑器改动同样触发（watch 无差别）。
+
+**D5 Markdown 子集自研（不用第三方、不 import 宿主 primitives）**
+理由：宿主规范禁止插件运行时 import `dsh-client-ui-primitives`；just-edit 前端本来也是零依赖子集渲染器，语义（含链接分类）可复用其设计。块级解析器输出携带**源行区间**（`startLine/endLine`）的块数组；支持：ATX 标题、段落、`**`/`*`/`` ` ``/`~~`、围栏代码块（不做强高亮，v2 可加）、引用（可嵌套）、有序/无序/任务列表、表格、`---`、frontmatter（折叠框）、图片与链接（URL 分类：外链/稿件内链/不可预览，仅显示）。**不解析原始 HTML**（转义为文本）→ 无 XSS 面。
+
+**D6 选区映射**
+每个渲染块元素带 `data-je-start/end`（1-based 行）。`selectionchange`/`mouseup` 后取锚点最近块 → 近似行区间 + 选中纯文本。**选中原文是权威定位依据**，行区间只是提示，允许 ±1 误差。选区动作条绝对定位在选区矩形上方（下方兜底），与 just-edit 同交互（选区丢失不影响已读到的数据）。
+
+**D7 发送 = `ISession.prompt([{type:'text',text}], 'queue')`**
+空闲时 queue 与直发等价；运行中 queue 保证不打断当前轮（Q4 推荐）。发送前面板乐观显示"已排队"，宿主接受后消失（复用 ISession 的 pendingSubmissions 视图）。对话框留空描述 = "（无补充描述，按该动作的通常含义处理）"。
+
+**D8 状态条 = ISession 快照订阅**
+`空闲 / 运行中(计时) / 错误(一行)`；由本面板发出且仍在排队的请求数以徽标显示。不做 per-tool 活动流（P2：可从会话事件折叠，成本高）。
+
+## 6. 请求消息模板（发给 agent 的用户消息）
+
+```
+【稿件审阅 · {动作}】文件：{path}（约第 {a}–{b} 行）
+
+请对下面选中的原文执行「{动作}」：
+
+<<<选中原文开始
+{selection}
+选中原文结束>>>
+
+补充描述：{description 或（无补充描述，按该动作的通常含义处理）}
+
+要求：只改动该处及保持上下文通顺所需的最小范围，不改文件其余部分；完成后用一句话说明改动。
+```
+
+动作语义（模板顶部注释行同步变化）：
+- 修改：按描述改写该段；无描述时由 agent 判断如何改进；
+- 调整：语气/结构/衔接的微调，不改事实内容；
+- 删除：移除该段（若需上下文衔接，可合并相邻句），无描述时直接删。
+
+消息是**普通用户消息**，因此天然支持：fork/resume 重放、对话流可见、其他插件（状态/审批）无感兼容。
+
+## 7. UI 布局与交互
+
+```
+右侧栏 tab「稿件审阅」
+┌───────────────────────────────────────────────┐
+│ [空闲 ●]  novel/ch01.md    ⌄(切换文件)  [↻][⇲] │ ← 状态条 + 文件选择 + 刷新/宽模式
+├───────────────────────────────────────────────┤
+│ (折叠) 文件列表 / 下拉选择：                    │
+│   novel/index.md                              │
+│ ▸ novel/ch01.md              12.4 KB · 340 行  │
+│   novel/notes/todo.md                         │
+├───────────────────────────────────────────────┤
+│                                               │
+│   # 第一章 …（类 Word 排版正文）                │
+│   ┌ 修改  调整  删除 ┐   ← 选区动作条           │
+│                                               │
+├───────────────────────────────────────────────┤
+│ 队列中 2 条本面板请求         [已更新 · 刚刚]    │ ← 跟进提示（浮层）
+└───────────────────────────────────────────────┘
+
+描述对话框（面板内居中 Modal）：
+┌ 对选中内容执行「修改」 ──────────────┐
+│ ch01.md · 约 12–15 行               │
+│ 选区预览（只读, 最多 600 字）         │
+│ ┌ 详细描述（可留空）───────────────┐ │
+│ │                                  │ │
+│ └──────────────────────────────────┘ │
+│ 取消            发送 (Ctrl+Enter)     │
+└──────────────────────────────────────┘
+```
+
+主题：全部颜色取宿主 `--dsw-alias-*` token；类名前缀 `je-`。文案走 locale 命名空间 `justEditReview`。
+
+## 8. 错误与边界
+
+| 情形 | 表现 |
+|---|---|
+| 文件被外部删除 | 正文区"稿件已不存在"，可回列表；watch 自动释放 |
+| 会话切换 | 面板按新 sessionId 重新绑定（列表/cwd/状态全部换绑，旧 watch 释放） |
+| agent 无会话/未创建 | 动作条可点，对话框发送时给"当前会话不可用"错误条 |
+| 发送失败（Remote 错误） | 对话框保持打开 + 可重试；错误一行 |
+| 大文件 | 读取截断提示；diff 超限退化为整体重渲 |
+| 渲染中的选区 | 重渲染会清 DOM 选区：发起对话框后选区数据已快照，无影响 |
+| watch 流断开 | 退避重订阅；期间显示"跟进暂停"（P1） |
+
+## 9. dsh-go 兼容矩阵
+
+前提（待 Q1 确认具体项目）：**dsh-go = 保持 Web 客户端与 Remote wire 契约的 Go 宿主实现**（如社区 [lomehong/dsh-go](https://github.com/lomehong/dsh-go)：语言分界画在 wire 契约上）。本插件的兼容姿态分三层：
+
+| 层 | 依赖 | dsh-go 需要 |
+|---|---|---|
+| 必须 | Remote 方法：`session.prompt/list/state/observeState/control`（经 ISession 门面）、`workspaceFiles.list/read/changes/stat` | 实现与官方一致的 wire 面（含 `changes` 流） |
+| 必须 | Web 壳的模块表（`window.__ModuleLoader__`）与 slots 体系（`sidebar.right.pane.tab` 等 key） | 复用官方 Web 前端（fork 保持）即可；否则需实现等价 slot 宿主 |
+| 降级 | bundle/patch 安装机制（把行写进 profile） | 若 Go 宿主不跑 JS Host Loader：`index.js` 无逻辑 ⇒ 只需让其装载 `client.js` 与 tab 定义；提供"手动注入 client 模块"的说明 |
+
+保证措施：Client 代码**只**用上述 Remote 方法与 slots/locale/sessions 契约；不 import `@deepseek-ai/dsh-*` 运行时模块（types-only import 允许）；不依赖任何 Host 侧 JS 插件。
+
+## 10. 测试与验证
+
+- **单测（Node，vitest）**：markdown 子集解析（块边界、行区间、frontmatter、HTML 转义）、diff 标记、消息模板、选区→行区间映射（纯函数部分）。
+- **页面验证**：安装 bundle 后在本 Web GUI 逐条走 FR 验收（见 PLAN 各里程碑验收），并截图确认 tab、动作条、对话框、跟进高亮。
+- **工具路径对照**（user-actions 规范）：v1 不新增 agent 工具；面板动作=普通消息，agent 用既有 fs 工具完成，无需双路实现。
+
+## 11. 未来方向（非 v1）
+
+- 「询问」动作与标注持久化（把 DSH 面板变成 just-edit 式审阅存储：`.just-edit/` JSON 可由 agent 工具读写）；
+- 稿件间相对链接跳转、上一个/下一个稿件；
+- per-tool 活动流与文件级 diff 查看（复用 `workspaceChanges`）；
+- 变更逐行 diff 标记、宽模式全屏排版、`.txt` 支持、自定义动作模板（Config）；
+- 与 just-edit 服务端格式互操作（导出审阅记录）。
