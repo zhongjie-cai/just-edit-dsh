@@ -442,4 +442,55 @@ describe('panel mount', () => {
       undo()
     }
   })
+
+  it('custom action: defined in the ⚙ editor, it joins the bar and drives the message template', async () => {
+    const undo = patchRects()
+    try {
+      const { host, t, prompts, flush, cleanup, act, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+
+      // Open the editor, add one action, fill it in.
+      const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('action.custom'))!
+      await click(gear)
+      const add = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(t('action.add')))!
+      await click(add)
+      const labelInput = host.querySelector('.je-action-label') as HTMLInputElement
+      const instrInput = host.querySelector('.je-action-instr') as HTMLInputElement
+      const setV = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      await act(async () => { setV?.call(labelInput, '扩写'); labelInput.dispatchEvent(new Event('input', { bubbles: true })) })
+      await act(async () => { setV?.call(instrInput, '把下面选中的段落扩展到约三倍长度，保持叙事声音一致：'); instrInput.dispatchEvent(new Event('input', { bubbles: true })) })
+      await click(gear) // close the editor
+
+      // The custom button now sits on the selection bar next to the built-ins.
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      const textNode = paragraph?.firstChild
+      if (paragraph === null || textNode === null) throw new Error('paragraph not found')
+      const range = document.createRange()
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, 4)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      await click(host.querySelector('.je-body') as HTMLElement, 'mouseup')
+      const bar = host.querySelector('.je-selbar')!
+      const custom = Array.from(bar.querySelectorAll('button')).find(b => b.textContent === '扩写')
+      if (custom === undefined) throw new Error('custom action missing from the bar')
+      await click(custom)
+
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))!
+      await click(send)
+      await flush(3)
+
+      expect(prompts).toHaveLength(1)
+      const message = prompts[0]
+      expect(message).toContain(`【${t('prompt.tag')} · 扩写】`)
+      expect(message).toContain('把下面选中的段落扩展到约三倍长度，保持叙事声音一致：')
+      expect(message, 'custom instruction replaces the generic one').not.toContain(t('prompt.instruction').replace('{action}', '扩写'))
+      expect(message, 'unknown action ids fall back to the adjust constraint').toContain(t('prompt.constraint.adjust'))
+
+      await cleanup()
+    } finally {
+      undo()
+    }
+  })
 })
