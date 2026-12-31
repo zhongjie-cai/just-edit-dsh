@@ -1,11 +1,11 @@
 {
   "name": "@local/just-edit-review",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "just-edit-style manuscript review panel for DeepSeek Harness: list and render workspace Markdown, select text, send structured edit requests to the agent, and follow live changes.",
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.2"
   },
   "exports": {
     ".": "./index.js",

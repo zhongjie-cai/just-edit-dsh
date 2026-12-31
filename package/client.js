@@ -225,7 +225,10 @@ function basenameOfPath(path) {
 }
 function sessionWorkingDirectory(sessions, sessionId) {
   try {
-    const live = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.("workingDirectory")?.getSnapshot?.();
+    const held = sessions?.binding?.(sessionId)?.session;
+    const direct = typeof held?.workingDirectory === "function" ? held.workingDirectory() : void 0;
+    if (typeof direct === "string" && direct !== "") return direct;
+    const live = held?.projections?.faceOf?.("workingDirectory")?.getSnapshot?.();
     if (typeof live === "string" && live !== "") return live;
     const snap = sessions?.list?.getSnapshot?.();
     if (snap !== void 0 && snap !== null) {
@@ -246,6 +249,18 @@ function relativizePath(workingDirectory, filePath) {
   if (file.startsWith(dir + "/")) return file.slice(dir.length + 1);
   return filePath;
 }
+function absoluteUnder(root, path) {
+  const clean = path.replace(/\\/g, "/");
+  if (clean === "" || clean === ".") return (root ?? ".").replace(/[\\/]+$/, "");
+  const candidate = /^\/(?=[A-Za-z]:)/.test(clean) ? clean.slice(1) : clean;
+  if (/^[A-Za-z]:\//.test(candidate)) return candidate.replace(/\/+$/, "");
+  if (candidate.startsWith("/")) return candidate.replace(/\/+$/, "");
+  if (root === void 0 || root === "") return path;
+  const sep = root.includes("\\") ? "\\" : "/";
+  const base = root.replace(/[\\/]+$/, "");
+  const rel = clean.split("/").filter((s) => s !== "" && s !== ".").join(sep);
+  return rel === "" ? base : `${base}${sep}${rel}`;
+}
 var MAX_WALK_DEPTH = 12;
 var MAX_WALK_FILES = 2e3;
 function isHiddenName(name) {
@@ -256,7 +271,7 @@ function isManuscriptPath(path, extensions = MANUSCRIPT_EXTENSIONS) {
   if (dot < 0) return false;
   return extensions.includes(path.slice(dot + 1).toLowerCase());
 }
-async function walkManuscripts(remote, sessionId, signal) {
+async function walkManuscripts(remote, sessionId, root, signal) {
   const files = [];
   const errors = [];
   let truncated = false;
@@ -264,15 +279,16 @@ async function walkManuscripts(remote, sessionId, signal) {
   while (queue.length > 0) {
     if (signal.aborted) break;
     const { dir, depth } = queue.shift();
-    const result = await remote.list(sessionId, dir === "" ? "." : dir, signal);
+    const result = await remote.list(sessionId, { path: absoluteUnder(root, dir) }, signal);
     if (!result.ok) {
       if (result.error.code !== "workspace-file/not-found") errors.push(`${dir || "/"}: ${result.error.code}`);
       continue;
     }
     if (result.value.truncated) truncated = true;
+    const listed = result.value.path.replace(/\/+$/, "");
     for (const entry of result.value.entries) {
       if (isHiddenName(entry.name)) continue;
-      const child = dir === "" ? entry.name : `${dir}/${entry.name}`;
+      const child = listed === "" ? entry.name : `${listed}/${entry.name}`;
       if (entry.type === "directory") {
         if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 });
         else truncated = true;
@@ -289,8 +305,9 @@ async function walkManuscripts(remote, sessionId, signal) {
   return { files, truncated, errors };
 }
 var READ_PAGE_LIMIT = 2e3;
-async function readDocument(remote, sessionId, path, signal, afterVersion) {
-  const first = await remote.read(sessionId, path, { offset: 1, limit: READ_PAGE_LIMIT }, signal);
+async function readDocument(remote, sessionId, path, signal, afterVersion, root) {
+  const location = { path: absoluteUnder(root, path) };
+  const first = await remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, signal);
   if (!first.ok) return first;
   if (afterVersion !== void 0 && first.value.version === afterVersion) {
     return { ok: true, value: { absolutePath: first.value.absolutePath, version: first.value.version, text: first.value.text, lines: first.value.lines, truncated: !first.value.eof } };
@@ -299,7 +316,7 @@ async function readDocument(remote, sessionId, path, signal, afterVersion) {
   let next = first.value.offset + first.value.lines;
   let last = first.value;
   while (!last.eof && !signal.aborted) {
-    const page = await remote.read(sessionId, path, { offset: next, limit: READ_PAGE_LIMIT }, signal);
+    const page = await remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, signal);
     if (!page.ok) {
       if (page.error.code === "workspace-file/too-large") {
         return { ok: true, value: { absolutePath: last.absolutePath, version: last.version, text, lines: countLines(text), truncated: true } };
@@ -320,8 +337,8 @@ function countLines(text) {
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
   return n;
 }
-async function watchFile(remote, sessionId, path, signal, onChange) {
-  const stream = remote.changes(sessionId, path, signal);
+async function watchFile(remote, sessionId, path, signal, onChange, root) {
+  const stream = remote.changes(sessionId, { path: absoluteUnder(root, path) }, signal);
   for await (const frame of stream) {
     if (signal.aborted) return;
     if (frame.kind === "change") onChange(frame.change);
@@ -920,7 +937,7 @@ function createStore(deps) {
     if (disposed) return;
     if (state.listStatus !== "ready") publish({ listStatus: "loading" });
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, listAbort.signal);
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, listAbort.signal);
       if (run !== listRun || disposed) return;
       publish({
         listStatus: "ready",
@@ -944,7 +961,7 @@ function createStore(deps) {
     dirAbort = new AbortController();
     void (async () => {
       try {
-        for await (const frame of deps.remote.changes(deps.sessionId, ".", dirAbort.signal)) {
+        for await (const frame of deps.remote.changes(deps.sessionId, { path: absoluteUnder(deps.root, "") }, dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return;
           if (frame.kind !== "change") continue;
           clearTimeout(dirTimer);
@@ -952,7 +969,7 @@ function createStore(deps) {
             void (async () => {
               rescanAbort?.abort();
               rescanAbort = new AbortController();
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, rescanAbort.signal);
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, rescanAbort.signal);
               if (disposed) return;
               const signature = JSON.stringify(listing.files.map((f) => f.path));
               if (signature !== knownSignature) {
@@ -992,7 +1009,7 @@ function createStore(deps) {
       publish({ current: path, docStatus: "loading", docError: void 0, changedRanges: [], restoreScroll: restoreTop });
     }
     try {
-      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0);
+      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0, deps.root);
       if (run !== docRun || disposed) return;
       if (!result.ok) {
         if (result.error.code === "workspace-file/not-found") publish({ docStatus: "missing", docError: deps.t("doc.missing") });
@@ -1061,7 +1078,7 @@ function createStore(deps) {
             watchDebounce = setTimeout(() => {
               if (!disposed && state.current === path && state.doc?.absolutePath === absolutePath) void openDoc(path, true);
             }, 300);
-          });
+          }, deps.root);
           return;
         } catch {
           if (disposed || gen !== watchGeneration) return;
@@ -1261,7 +1278,14 @@ function ReviewPanel(props) {
   if (storeRef.current === void 0 || storeRef.current.key !== sessionId) {
     storeRef.current?.dispose();
     storeRef.current = Object.assign(
-      createStore({ remote: deps.remote, sessionId, t }),
+      createStore({
+        remote: deps.remote,
+        sessionId,
+        t,
+        // The 0.4.0+ file wire is absolute-location based; the store keeps
+        // workspace-relative identities and joins this root at each call.
+        root: sessionWorkingDirectory(deps.sessions, sessionId)
+      }),
       { key: sessionId }
     );
   }
@@ -1292,7 +1316,7 @@ function ReviewPanel(props) {
       imgPending.current.add(key);
       void (async () => {
         try {
-          const r = await deps.remote.readBytes(sessionId, relUrl, { baseFile: doc.absolutePath });
+          const r = await deps.remote.readBytes(sessionId, { path: relUrl }, { baseFile: doc.absolutePath });
           if (r?.ok !== true || r.value?.data === void 0) return;
           const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data);
           const type = imageMime(relUrl);

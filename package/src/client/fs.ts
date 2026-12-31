@@ -2,7 +2,9 @@
  * Workspace file access over the `workspaceFiles` Remote namespace.
  * All calls return the RemoteResult union ({ ok, value } | { ok, error }); this
  * module never throws across the wire boundary and normalizes paths to
- * `/`-joined workspace-relative strings.
+ * `/`-joined workspace-relative strings for display. Since DSH 0.4.0 the wire
+ * takes absolute `WorkspaceLocation` paths, so every call site joins the
+ * Session's absolute root with the relative path (`absoluteUnder`).
  */
 
 /** One manuscript entry: workspace-relative path plus listing metadata. */
@@ -69,14 +71,18 @@ export function basenameOfPath(path: string): string {
 }
 
 /**
- * A Session's workspace root, read defensively. Mirrors the official
- * `sessionDirectory` (live projection face first, then the list snapshot's
- * `workingDirectory`/`cwd`) but never throws on a partial/unknown face, so a
- * fake or a session layer without projections simply yields `undefined`.
+ * A Session's workspace root (absolute), read defensively. Since 0.3.0-rc.4
+ * the held Session exposes `workingDirectory()` directly (the old
+ * `/client/directories` entry is gone for Client plugins); projection faces
+ * and list rows remain as fallbacks. Never throws on a partial or unknown
+ * face: an unavailable root simply yields `undefined`.
  */
 export function sessionWorkingDirectory(sessions: any, sessionId: unknown): string | undefined {
   try {
-    const live = sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.('workingDirectory')?.getSnapshot?.()
+    const held = sessions?.binding?.(sessionId)?.session
+    const direct = typeof held?.workingDirectory === 'function' ? held.workingDirectory() : undefined
+    if (typeof direct === 'string' && direct !== '') return direct
+    const live = held?.projections?.faceOf?.('workingDirectory')?.getSnapshot?.()
     if (typeof live === 'string' && live !== '') return live
     const snap = sessions?.list?.getSnapshot?.()
     if (snap !== undefined && snap !== null) {
@@ -92,10 +98,9 @@ export function sessionWorkingDirectory(sessions: any, sessionId: unknown): stri
 /**
  * Turn a file-resource address path into a workspace-relative path. The chat
  * layer resolves a link to an absolute path (e.g. `/D:/repo/README.md`) before
- * building the address, while `workspaceFiles.read` expects a path relative to
- * the Session's root. When the file is under the root, return the remainder;
- * otherwise return the path untouched (a best-effort that preserves whatever
- * the host would do for a path we could not relativize).
+ * building the address, while the panel tracks manuscripts by their
+ * root-relative path (the list's identity). When the file is under the root,
+ * return the remainder; otherwise return the path untouched.
  */
 export function relativizePath(workingDirectory: string | undefined, filePath: string): string {
   if (workingDirectory === undefined || workingDirectory === '') return filePath
@@ -108,17 +113,43 @@ export function relativizePath(workingDirectory: string | undefined, filePath: s
   return filePath
 }
 
+/**
+ * Join the Session's absolute root with a `/`-joined relative path into the
+ * absolute path the 0.4.0+ wire requires. An already-absolute input (including
+ * the `/C:/…` address form) is normalized and returned as-is; the empty
+ * relative path names the root itself. With no root known the input passes
+ * through, so a host that still accepted relative paths keeps working.
+ */
+export function absoluteUnder(root: string | undefined, path: string): string {
+  const clean = path.replace(/\\/g, '/')
+  if (clean === '' || clean === '.') return (root ?? '.').replace(/[\\/]+$/, '')
+  // Strip the address-style leading slash before a Windows drive letter.
+  const candidate = /^\/(?=[A-Za-z]:)/.test(clean) ? clean.slice(1) : clean
+  if (/^[A-Za-z]:\//.test(candidate)) return candidate.replace(/\/+$/, '')
+  if (candidate.startsWith('/')) return candidate.replace(/\/+$/, '')
+  if (root === undefined || root === '') return path
+  const sep = root.includes('\\') ? '\\' : '/'
+  const base = root.replace(/[\\/]+$/, '')
+  const rel = clean.split('/').filter(s => s !== '' && s !== '.').join(sep)
+  return rel === '' ? base : `${base}${sep}${rel}`
+}
+
 
 export const MAX_WALK_DEPTH = 12
 export const MAX_WALK_FILES = 2000
 
-/** Remote face narrowed to what this module uses (generated client shape). */
+/**
+ * Remote face narrowed to what this module uses (generated client shape).
+ * Since 0.4.0 the second argument of every call is a `WorkspaceLocation`:
+ * an absolute `path` (relative only for `readBytes` next to an absolute
+ * `options.baseFile`), with `hostId` omitted for the local execution host.
+ */
 export interface FilesRemote {
-  list(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ path: string; entries: readonly { name: string; type: 'file' | 'directory' | 'other'; size?: number }[]; truncated: boolean }>>
-  read(sessionId: unknown, path: string, range: { offset?: number; limit?: number }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; text: string; lines: number; eof: boolean; bytes?: number }>>
-  stat(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; bytes?: number }>>
-  readBytes(sessionId: unknown, path: string, options: { baseFile?: string; range?: { offset: number; length: number } }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; data: Uint8Array | number[]; eof: boolean; bytes?: number }>>
-  changes(sessionId: unknown, path: string, signal?: AbortSignal): AsyncIterable<{ kind: 'ready' } | { kind: 'change'; change: { absolutePath: string; version?: string; absent?: true } }>
+  list(sessionId: unknown, location: { path: string; hostId?: string }, signal?: AbortSignal): Promise<RemoteResult<{ path: string; entries: readonly { name: string; type: 'file' | 'directory' | 'other'; size?: number }[]; truncated: boolean }>>
+  read(sessionId: unknown, location: { path: string; hostId?: string }, range: { offset?: number; limit?: number }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; text: string; lines: number; eof: boolean; bytes?: number }>>
+  stat(sessionId: unknown, location: { path: string; hostId?: string }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; bytes?: number }>>
+  readBytes(sessionId: unknown, location: { path: string; hostId?: string }, options: { baseFile?: string; range?: { offset: number; length: number } }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; data: Uint8Array | number[]; eof: boolean; bytes?: number }>>
+  changes(sessionId: unknown, location: { path: string; hostId?: string }, signal?: AbortSignal): AsyncIterable<{ kind: 'ready' } | { kind: 'change'; change: { absolutePath: string; version?: string; absent?: true } }>
 }
 
 /** The Remote wire result union used by every generated call. */
@@ -142,10 +173,11 @@ export function isManuscriptPath(path: string, extensions: readonly string[] = M
  * going past directories it cannot list.
  * @param remote - the workspaceFiles remote face.
  * @param sessionId - the scoped session identity.
+ * @param root - the Session's absolute workspace root (the list location).
  * @param signal - cancellation for the whole walk.
  * @returns sorted files plus truncation and error notes.
  */
-export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, signal: AbortSignal): Promise<Listing> {
+export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, root: string | undefined, signal: AbortSignal): Promise<Listing> {
   const files: ManuscriptEntry[] = []
   const errors: string[] = []
   let truncated = false
@@ -154,19 +186,20 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, s
   while (queue.length > 0) {
     if (signal.aborted) break
     const { dir, depth } = queue.shift() as { dir: string; depth: number }
-    // The workspace root is addressed as `.`: the Host rejects an empty list
-    // path with `gateway/bad-request` ("path is required"). `dir` stays the
-    // empty-string sentinel internally so child paths join cleanly.
-    const result = await remote.list(sessionId, dir === '' ? '.' : dir, signal)
+    // 0.4.0 lists by absolute location; the empty relative path names the root.
+    const result = await remote.list(sessionId, { path: absoluteUnder(root, dir) }, signal)
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
       if (result.error.code !== 'workspace-file/not-found') errors.push(`${dir || '/'}: ${result.error.code}`)
       continue
     }
     if (result.value.truncated) truncated = true
+    // Child relatives come from the listing's own root-relative `path`
+    // (authoritative: it reflects the root the Host actually matched).
+    const listed = result.value.path.replace(/\/+$/, '')
     for (const entry of result.value.entries) {
       if (isHiddenName(entry.name)) continue
-      const child = dir === '' ? entry.name : `${dir}/${entry.name}`
+      const child = listed === '' ? entry.name : `${listed}/${entry.name}`
       if (entry.type === 'directory') {
         if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 })
         else truncated = true
@@ -190,6 +223,7 @@ const READ_PAGE_LIMIT = 2000
  * @param path - workspace-relative or absolute file path.
  * @param signal - cancellation.
  * @param afterVersion - skip the reload when this matches the fresh version.
+ * @param root - the Session's absolute root used to resolve a relative path.
  * @returns the accumulated text, or the first wire error.
  */
 export async function readDocument(
@@ -198,8 +232,10 @@ export async function readDocument(
   path: string,
   signal: AbortSignal,
   afterVersion?: string,
+  root?: string,
 ): Promise<RemoteResult<DocumentText>> {
-  const first = await remote.read(sessionId, path, { offset: 1, limit: READ_PAGE_LIMIT }, signal)
+  const location = { path: absoluteUnder(root, path) }
+  const first = await remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, signal)
   if (!first.ok) return first
   if (afterVersion !== undefined && first.value.version === afterVersion) {
     // Unchanged; still report the shape so callers can refresh metadata.
@@ -209,7 +245,7 @@ export async function readDocument(
   let next = first.value.offset + first.value.lines
   let last = first.value
   while (!last.eof && !signal.aborted) {
-    const page = await remote.read(sessionId, path, { offset: next, limit: READ_PAGE_LIMIT }, signal)
+    const page = await remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, signal)
     if (!page.ok) {
       // Byte-cap mid-file: return what we hold, marked truncated.
       if (page.error.code === 'workspace-file/too-large') {
@@ -241,6 +277,7 @@ export function countLines(text: string): number {
  * @param path - workspace-relative or absolute path of the watched file.
  * @param signal - cancellation that also ends the stream.
  * @param onChange - sink for change frames (absent and version-carrying).
+ * @param root - the Session's absolute root used to resolve a relative path.
  */
 export async function watchFile(
   remote: FilesRemote,
@@ -248,8 +285,9 @@ export async function watchFile(
   path: string,
   signal: AbortSignal,
   onChange: (change: { absolutePath: string; version?: string; absent?: true }) => void,
+  root?: string,
 ): Promise<void> {
-  const stream = remote.changes(sessionId, path, signal)
+  const stream = remote.changes(sessionId, { path: absoluteUnder(root, path) }, signal)
   for await (const frame of stream) {
     if (signal.aborted) return
     if (frame.kind === 'change') onChange(frame.change)

@@ -4,7 +4,7 @@
  * through the injected workspaceFiles remote face; nothing here touches DOM.
  */
 import type { DocumentText, FilesRemote, ManuscriptEntry } from './fs.ts'
-import { readDocument, watchFile, walkManuscripts } from './fs.ts'
+import { absoluteUnder, readDocument, watchFile, walkManuscripts } from './fs.ts'
 import type { MdBlock } from './markdown/parse.ts'
 import { plainTextBlocks } from './markdown/parse.ts'
 import { parseDocument } from './markdown/render.tsx'
@@ -42,6 +42,8 @@ export interface StoreDeps {
   remote: FilesRemote
   sessionId: unknown
   t: (key: string) => string
+  /** The Session's absolute workspace root, when known (0.4.0+ wire needs it). */
+  root?: string
 }
 
 const STORAGE_PREFIX = 'just-edit-review:'
@@ -89,7 +91,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     if (disposed) return
     if (state.listStatus !== 'ready') publish({ listStatus: 'loading' })
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, listAbort.signal)
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, listAbort.signal)
       if (run !== listRun || disposed) return
       publish({
         listStatus: 'ready',
@@ -115,8 +117,8 @@ export function createStore(deps: StoreDeps): StoreHandle {
     dirAbort = new AbortController()
     void (async () => {
       try {
-        // Root watch: `.` for the workspace root; empty path is a Host bad-request.
-        for await (const frame of deps.remote.changes(deps.sessionId, '.', dirAbort.signal)) {
+        // Root watch: the Session's absolute root (empty relative = the root).
+        for await (const frame of deps.remote.changes(deps.sessionId, { path: absoluteUnder(deps.root, '') }, dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return
           if (frame.kind !== 'change') continue
           clearTimeout(dirTimer)
@@ -124,7 +126,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
             void (async () => {
               rescanAbort?.abort()
               rescanAbort = new AbortController()
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, rescanAbort.signal)
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, deps.root, rescanAbort.signal)
               if (disposed) return
               const signature = JSON.stringify(listing.files.map(f => f.path))
               if (signature !== knownSignature) {
@@ -165,7 +167,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
       publish({ current: path, docStatus: 'loading', docError: undefined, changedRanges: [], restoreScroll: restoreTop })
     }
     try {
-      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined)
+      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined, deps.root)
       if (run !== docRun || disposed) return
       if (!result.ok) {
         if (result.error.code === 'workspace-file/not-found') publish({ docStatus: 'missing', docError: deps.t('doc.missing') })
@@ -233,7 +235,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
             watchDebounce = setTimeout(() => {
               if (!disposed && state.current === path && state.doc?.absolutePath === absolutePath) void openDoc(path, true)
             }, 300)
-          })
+          }, deps.root)
           return
         } catch {
           if (disposed || gen !== watchGeneration) return

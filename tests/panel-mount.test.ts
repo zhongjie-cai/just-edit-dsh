@@ -9,6 +9,26 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import React from 'react'
 
+// Node 26 defines a built-in `localStorage` accessor that returns undefined
+// unless the runner got --localstorage-file, and it shadows the jsdom one in
+// this Vitest version. Tests (and the panel's storage-backed settings) need a
+// working store, so install an in-memory shim when the environment has none.
+// Browsers always provide a real one, so production code is unaffected.
+if (typeof (globalThis as any).localStorage !== 'object' || (globalThis as any).localStorage === null) {
+  const backing = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => (backing.has(key) ? backing.get(key)! : null),
+      setItem: (key: string, value: string) => { backing.set(key, String(value)) },
+      removeItem: (key: string) => { backing.delete(key) },
+      clear: () => { backing.clear() },
+      key: (index: number) => Array.from(backing.keys())[index] ?? null,
+      get length(): number { return backing.size },
+    },
+  })
+}
+
 // The real build inlines CSS as a default-exported string (css-text plugin);
 // vitest would hand out a CSS-modules class map instead — mock to match.
 vi.mock('../package/src/client/panel.module.css', () => ({ default: '.je-root{}' }))
@@ -19,22 +39,25 @@ beforeAll(() => {
 
 const DOC = '# 第一章\n\n他缓缓站起身。\n\n第二段文字。'
 
-/** Scripted remote: two listing levels, one readable document, hanging watch streams. */
+/**
+ * Scripted remote on the 0.4.0+ contract: locations are `{ path }` absolute,
+ * listing paths are root-relative. The Session root in these tests is `/w`.
+ */
 function makeRemote() {
   return {
-    async list(_s: unknown, p: string) {
-      if (p === '') return { ok: false, error: { code: 'gateway/bad-request', message: 'path is required' } }
-      if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }, { name: 'notes.txt', type: 'file' as const }], truncated: false } }
-      if (p === 'novel') return { ok: true, value: { path: p, entries: [{ name: 'ch01.md', type: 'file' as const, size: 96 }], truncated: false } }
+    async list(_s: unknown, location: { path: string }) {
+      const p = location.path
+      if (p === '/w') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }, { name: 'notes.txt', type: 'file' as const }], truncated: false } }
+      if (p === '/w/novel') return { ok: true, value: { path: 'novel', entries: [{ name: 'ch01.md', type: 'file' as const, size: 96 }], truncated: false } }
       return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
     },
-    async read(_s: unknown, p: string) {
-      if (p !== 'novel/ch01.md') return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+    async read(_s: unknown, location: { path: string }) {
+      if (location.path !== '/w/novel/ch01.md') return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
       return { ok: true, value: { absolutePath: '/w/novel/ch01.md', version: 'v1', offset: 1, text: DOC, lines: DOC.split('\n').length, eof: true } }
     },
     async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
     async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
-    changes(_s: unknown, _p: string, signal?: AbortSignal) {
+    changes(_s: unknown, _location: { path: string }, signal?: AbortSignal) {
       return {
         [Symbol.asyncIterator]() {
           return {
@@ -86,6 +109,8 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     sessions: {
       binding: () => ({
         session: {
+          // 0.3.0-rc.4+: the held Session exposes the root directly.
+          workingDirectory: () => '/w',
           prompt: async (content: { type: string; text: string }[], mode: string) => {
             prompts.push(content[0].text)
             promptModes.push(mode)
@@ -291,10 +316,9 @@ describe('panel mount', () => {
     let readCalls = 0
     const DOC2 = '# 第一章\n\n他缓缓站起身，望向窗外。\n\n第二段文字。'
     const remote = {
-      async list(_s: unknown, p: string) {
-        if (p === '') return { ok: false, error: { code: 'gateway/bad-request', message: 'path is required' } }
-        if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
-        if (p === 'novel') return { ok: true, value: { path: p, entries: [{ name: 'ch01.md', type: 'file' as const }], truncated: false } }
+      async list(_s: unknown, location: { path: string }) {
+        if (location.path === '/w') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
+        if (location.path === '/w/novel') return { ok: true, value: { path: 'novel', entries: [{ name: 'ch01.md', type: 'file' as const }], truncated: false } }
         return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
       },
       async read() {
@@ -304,7 +328,7 @@ describe('panel mount', () => {
       },
       async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
       async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
-      changes(_s: unknown, _p: string, signal?: AbortSignal) {
+      changes(_s: unknown, _location: { path: string }, signal?: AbortSignal) {
         return {
           [Symbol.asyncIterator]() {
             return {
@@ -352,14 +376,14 @@ describe('panel mount', () => {
   it('txt manuscripts render one paragraph per source line', async () => {
     const TXT = '第一行\n\n第二行\n第三行'
     const remote = {
-      async list(_s: unknown, p: string) {
-        if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'plain.txt', type: 'file' as const }], truncated: false } }
+      async list(_s: unknown, location: { path: string }) {
+        if (location.path === '/w') return { ok: true, value: { path: '', entries: [{ name: 'plain.txt', type: 'file' as const }], truncated: false } }
         return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
       },
       async read() { return { ok: true, value: { absolutePath: '/w/plain.txt', version: 'v1', offset: 1, text: TXT, lines: TXT.split('\n').length, eof: true } } },
       async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
       async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
-      changes(_s: unknown, _p: string, signal?: AbortSignal) {
+      changes(_s: unknown, _location: { path: string }, signal?: AbortSignal) {
         return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
       },
     }

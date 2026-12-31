@@ -97,7 +97,14 @@ export function ReviewPanel(props: any): React.ReactNode {
   if (storeRef.current === undefined || storeRef.current.key !== sessionId) {
     storeRef.current?.dispose()
     storeRef.current = Object.assign(
-      createStore({ remote: deps.remote as any, sessionId, t }),
+      createStore({
+        remote: deps.remote as any,
+        sessionId,
+        t,
+        // The 0.4.0+ file wire is absolute-location based; the store keeps
+        // workspace-relative identities and joins this root at each call.
+        root: sessionWorkingDirectory(deps.sessions, sessionId),
+      }),
       { key: sessionId },
     )
   }
@@ -140,7 +147,9 @@ export function ReviewPanel(props: any): React.ReactNode {
       imgPending.current.add(key)
       void (async () => {
         try {
-          const r = await (deps.remote as { readBytes?: (s: unknown, p: string, o: { baseFile?: string }) => Promise<{ ok: boolean; value?: { data?: Uint8Array | number[] } }> }).readBytes(sessionId, relUrl, { baseFile: doc.absolutePath })
+          // `readBytes` resolves a relative location against the absolute
+          // base file (the one call that still accepts a relative path).
+          const r = await (deps.remote as { readBytes?: (s: unknown, l: { path: string }, o: { baseFile?: string }) => Promise<{ ok: boolean; value?: { data?: Uint8Array | number[] } }> }).readBytes(sessionId, { path: relUrl }, { baseFile: doc.absolutePath })
           if (r?.ok !== true || r.value?.data === undefined) return
           const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data)
           const type = imageMime(relUrl)

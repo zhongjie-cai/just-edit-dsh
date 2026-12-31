@@ -3,7 +3,7 @@ import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts, relativizePath, parseFileResource } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -156,24 +156,28 @@ describe('workspace walk', () => {
     expect(changedLineRanges(a, [...a])).toEqual([])
   })
 
+  // The 0.4.0+ contract: `list` takes an absolute WorkspaceLocation and the
+  // listing's `path` is relative to the authorized root ('' for the root).
+  const ROOT = '/w'
   const makeRemote = (tree: Record<string, { name: string; type: 'file' | 'directory' }[]>): FilesRemote => ({
-    async list(_s, path) {
-      const entries = tree[path]
+    async list(_s, location) {
+      const entries = tree[location.path]
       if (entries === undefined) return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
-      return { ok: true, value: { path, entries, truncated: false } }
+      const rel = location.path === ROOT ? '' : location.path.slice(ROOT.length + 1)
+      return { ok: true, value: { path: rel, entries, truncated: false } }
     },
-    async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
-    async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
-    changes() { throw new Error('unused') },
-  })
+      async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes() { throw new Error('unused') },
+    })
 
   it('walks recursively, skipping dot entries and non-manuscripts', async () => {
     const remote = makeRemote({
-      '.': [{ name: 'novel', type: 'directory' }, { name: '.just-edit', type: 'directory' }, { name: 'README.md', type: 'file' }, { name: 'main.go', type: 'file' }],
-      'novel': [{ name: 'ch01.md', type: 'file' }, { name: 'draft.markdown', type: 'file' }, { name: 'sub', type: 'directory' }, { name: '.hidden.md', type: 'file' }],
-      'novel/sub': [{ name: 'notes.MD', type: 'file' }],
+      '/w': [{ name: 'novel', type: 'directory' }, { name: '.just-edit', type: 'directory' }, { name: 'README.md', type: 'file' }, { name: 'main.go', type: 'file' }],
+      '/w/novel': [{ name: 'ch01.md', type: 'file' }, { name: 'draft.markdown', type: 'file' }, { name: 'sub', type: 'directory' }, { name: '.hidden.md', type: 'file' }],
+      '/w/novel/sub': [{ name: 'notes.MD', type: 'file' }],
     })
-    const listing = await walkManuscripts(remote, 's', new AbortController().signal)
+    const listing = await walkManuscripts(remote, 's', ROOT, new AbortController().signal)
     expect(listing.files.map(f => f.path)).toEqual(['README.md', 'novel/ch01.md', 'novel/draft.markdown', 'novel/sub/notes.MD'])
     expect(listing.truncated).toBe(false)
   })
@@ -194,10 +198,10 @@ describe('workspace walk', () => {
 
   it('notes failing directories with their error codes and keeps walking', async () => {
     const remote: FilesRemote = {
-      async list(_s, path) {
-        if (path === '.') return { ok: true, value: { path: '', entries: [{ name: 'secret', type: 'directory' as const }, { name: 'ok', type: 'directory' as const }], truncated: false } }
-        if (path === 'secret') return { ok: false, error: { code: 'workspace-file/permission-denied', message: 'denied' } }
-        if (path === 'ok') return { ok: true, value: { path, entries: [{ name: 'a.md', type: 'file' as const }], truncated: false } }
+      async list(_s, location) {
+        if (location.path === '/w') return { ok: true, value: { path: '', entries: [{ name: 'secret', type: 'directory' as const }, { name: 'ok', type: 'directory' as const }], truncated: false } }
+        if (location.path === '/w/secret') return { ok: false, error: { code: 'workspace-file/permission-denied', message: 'denied' } }
+        if (location.path === '/w/ok') return { ok: true, value: { path: 'ok', entries: [{ name: 'a.md', type: 'file' as const }], truncated: false } }
         return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
       },
       async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
@@ -205,7 +209,7 @@ describe('workspace walk', () => {
       async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
       changes() { throw new Error('unused') },
     }
-    const listing = await walkManuscripts(remote, 's', new AbortController().signal)
+    const listing = await walkManuscripts(remote, 's', '/w', new AbortController().signal)
     expect(listing.errors).toEqual(['secret: workspace-file/permission-denied'])
     expect(listing.files.map(f => f.path)).toEqual(['ok/a.md'])
   })
@@ -235,5 +239,17 @@ describe('file-resource address handling', () => {
     expect(relativizePath('/other', '/w/novel/ch01.md')).toBe('/w/novel/ch01.md')
     expect(relativizePath(undefined, '/w/novel/ch01.md')).toBe('/w/novel/ch01.md')
     expect(relativizePath('', 'novel/ch01.md')).toBe('novel/ch01.md')
+  })
+  it('joins the root into the absolute location the 0.4.0+ wire requires', () => {
+    expect(absoluteUnder('/w', '')).toBe('/w')
+    expect(absoluteUnder('/w', '.')).toBe('/w')
+    expect(absoluteUnder('/w', 'novel/ch01.md')).toBe('/w/novel/ch01.md')
+    // Windows root: the join follows the root's separator style.
+    expect(absoluteUnder('D:\\Code\\repo', 'novel/ch01.md')).toBe('D:\\Code\\repo\\novel\\ch01.md')
+    // Already-absolute inputs pass through, normalizing the `/C:/` address form.
+    expect(absoluteUnder('/w', '/D:/Code/repo/README.md')).toBe('D:/Code/repo/README.md')
+    expect(absoluteUnder(undefined, '/w/a.md')).toBe('/w/a.md')
+    // No root: a relative path passes through (legacy tolerance).
+    expect(absoluteUnder(undefined, 'novel/ch01.md')).toBe('novel/ch01.md')
   })
 })
