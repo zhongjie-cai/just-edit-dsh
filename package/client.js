@@ -102,6 +102,7 @@ var zh = {
   "dialog.unavailable": "\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528\uFF08\u53EF\u80FD\u5C1A\u672A\u6253\u5F00\u6216\u5DF2\u5173\u95ED\uFF09\u3002",
   "dialog.escWarn": "\u518D\u6309\u4E00\u6B21 Esc \u5C06\u5173\u95ED\u5E76\u4E22\u5F03\u8349\u7A3F\u3002",
   "dialog.sourceQuote": "\u5F15\u7528\u4E3A Markdown \u6E90\u7801",
+  "dialog.pickedQuote": "\u5F15\u7528\u4E3A\u4F60\u9009\u4E2D\u7684\u6587\u5B57",
   "dialog.mode": "\u53D1\u9001\u65B9\u5F0F",
   "mode.queue": "\u6392\u961F",
   "mode.steer": "\u6253\u65AD",
@@ -184,6 +185,7 @@ var en = {
   "dialog.unavailable": "The current session is unavailable (not open or closed).",
   "dialog.escWarn": "Press Esc again to close; the draft will be lost.",
   "dialog.sourceQuote": "quoted from Markdown source",
+  "dialog.pickedQuote": "quoted exactly as selected",
   "dialog.mode": "Send as",
   "mode.queue": "Queue",
   "mode.steer": "Steer",
@@ -1317,6 +1319,80 @@ function createStore(deps) {
   };
 }
 
+// package/src/client/markdown/quote.ts
+var SKIPPABLE = /* @__PURE__ */ new Set(["*", "_", "~", "`", "\\", "[", "]", "(", ")", "#", ">", "|", "!", " ", "	", "\r", "\n"]);
+var INNER_GAP = /^[\s*_~`\\]*$/;
+var MAX_STEPS = 4e3;
+function alignRenderedToSource(source, rendered, upto) {
+  const limit = Math.min(upto, rendered.length);
+  if (limit <= 0) return void 0;
+  const dead = /* @__PURE__ */ new Set();
+  let steps = 0;
+  const walk = (r, p) => {
+    if (r >= limit) return [];
+    if (steps++ > MAX_STEPS) return void 0;
+    const key = `${r}:${p}`;
+    if (dead.has(key)) return void 0;
+    const ch = rendered[r];
+    if (source[p] === ch) {
+      const rest = walk(r + 1, p + 1);
+      if (rest !== void 0) {
+        rest.unshift(p);
+        return rest;
+      }
+    }
+    for (const next of skips(source, p)) {
+      if (next === p) continue;
+      const rest = walk(r, next);
+      if (rest !== void 0) return rest;
+    }
+    dead.add(key);
+    return void 0;
+  };
+  return walk(0, 0);
+}
+function skips(source, p) {
+  const out = [];
+  const ch = source[p];
+  if (ch === void 0) return out;
+  if (ch === "(" || ch === "[") {
+    const close = matchGroup(source, p);
+    if (close > p) out.push(close + 1);
+  }
+  if (SKIPPABLE.has(ch)) out.push(p + 1);
+  return out;
+}
+function matchGroup(source, at) {
+  const open = source[at];
+  const close = open === "(" ? ")" : "]";
+  let depth = 0;
+  for (let i = at; i < source.length; i++) {
+    if (source[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (source[i] === open) depth++;
+    else if (source[i] === close) {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+function sourceSliceForSelection(source, rendered, start, end) {
+  if (start < 0 || end <= start || end > rendered.length) return void 0;
+  const map = alignRenderedToSource(source, rendered, end);
+  if (map === void 0 || map.length < end) return void 0;
+  const from = map[start];
+  const to = map[end - 1];
+  if (from === void 0 || to === void 0 || to < from) return void 0;
+  for (let r = start; r + 1 < end; r++) {
+    const gap = source.slice(map[r] + 1, map[r + 1]);
+    if (gap.length > 0 && !INNER_GAP.test(gap)) return void 0;
+  }
+  return source.slice(from, to + 1);
+}
+
 // package/src/client/selection.ts
 function selectionBounds(container) {
   const sel = window.getSelection();
@@ -1345,7 +1421,42 @@ function selectionBounds(container) {
   };
   const startLine = attrNum(startEl, "data-je-s") ?? attrNum(startEl, "data-je-e");
   const endLine = attrNum(endEl, "data-je-e") ?? attrNum(endEl, "data-je-s");
-  return { text, startLine, endLine, top, bottom, left, right };
+  let blockText;
+  let startInBlock;
+  let endInBlock;
+  if (startEl !== void 0 && startEl === endEl) {
+    try {
+      const before = document.createRange();
+      before.selectNodeContents(startEl);
+      before.setEnd(range.startContainer, range.startOffset);
+      const after = document.createRange();
+      after.selectNodeContents(startEl);
+      after.setStart(range.endContainer, range.endOffset);
+      const full = startEl.textContent ?? "";
+      const pre = before.toString().length;
+      const post = after.toString().length;
+      blockText = full;
+      startInBlock = pre;
+      endInBlock = full.length - post;
+    } catch {
+      blockText = void 0;
+      startInBlock = void 0;
+      endInBlock = void 0;
+    }
+  }
+  return {
+    text,
+    startLine,
+    endLine,
+    blockText,
+    startInBlock,
+    endInBlock,
+    coversBlock: blockText !== void 0 && blockText.trim() === text.trim(),
+    top,
+    bottom,
+    left,
+    right
+  };
 }
 function nodeOf(node) {
   return node.nodeType === Node.TEXT_NODE ? node.parentElement ?? node : node;
@@ -1435,7 +1546,7 @@ function shiftClickActive(windowMs = 400) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.5" : "dev";
+var PLUGIN_VERSION = true ? "0.8.6" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -1812,6 +1923,12 @@ function ReviewPanel(props) {
     bar.style.top = `${at.y}px`;
   }, [selMenu]);
   const quoteFor = (bounds) => {
+    if (st.doc !== void 0 && bounds.blockText !== void 0 && bounds.startInBlock !== void 0 && bounds.endInBlock !== void 0 && bounds.coversBlock !== true && bounds.startLine !== void 0 && bounds.endLine !== void 0) {
+      const blockSource = st.doc.text.split("\n").slice(bounds.startLine - 1, bounds.endLine).join("\n");
+      const exact = sourceSliceForSelection(blockSource, bounds.blockText, bounds.startInBlock, bounds.endInBlock);
+      if (exact !== void 0 && exact.trim().length > 0) return { quote: exact.slice(0, MAX_QUOTE_CHARS), fromSource: true };
+      return { quote: bounds.text.slice(0, MAX_QUOTE_CHARS), fromSource: false };
+    }
     if (st.doc !== void 0 && bounds.startLine !== void 0 && bounds.endLine !== void 0) {
       const lines = st.doc.text.split("\n").slice(bounds.startLine - 1, bounds.endLine);
       const src = lines.join("\n").trim();
@@ -2050,7 +2167,7 @@ function ReviewPanel(props) {
       setDialog(void 0);
       window.getSelection()?.removeAllRanges();
     }
-  } }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-label": t("dialog.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-head" }, t("dialog.title").replace("{action}", dialog.action.label ?? t(dialog.action.labelKey))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-meta" }, st.current, dialog.bounds.startLine !== void 0 ? ` \xB7 ${t("prompt.lines")} ${dialog.bounds.startLine}${dialog.bounds.endLine !== void 0 && dialog.bounds.endLine !== dialog.bounds.startLine ? `\u2013${dialog.bounds.endLine}` : ""}` : "", dialog.fromSource ? ` \xB7 ${t("dialog.sourceQuote")}` : ""), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dquote" }, dialog.quote.length > 600 ? `${dialog.quote.slice(0, 600)}\u2026` : dialog.quote), /* @__PURE__ */ import_react2.default.createElement(
+  } }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-label": t("dialog.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-head" }, t("dialog.title").replace("{action}", dialog.action.label ?? t(dialog.action.labelKey))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-meta" }, st.current, dialog.bounds.startLine !== void 0 ? ` \xB7 ${t("prompt.lines")} ${dialog.bounds.startLine}${dialog.bounds.endLine !== void 0 && dialog.bounds.endLine !== dialog.bounds.startLine ? `\u2013${dialog.bounds.endLine}` : ""}` : "", dialog.fromSource ? ` \xB7 ${t("dialog.sourceQuote")}` : ` \xB7 ${t("dialog.pickedQuote")}`), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dquote" }, dialog.quote.length > 600 ? `${dialog.quote.slice(0, 600)}\u2026` : dialog.quote), /* @__PURE__ */ import_react2.default.createElement(
     "textarea",
     {
       className: "je-input",

@@ -4,6 +4,7 @@ import styles from './panel.module.css'
 import { createStore } from './store.ts'
 import type { PanelState, StoreHandle } from './store.ts'
 import { headingAnchors, renderBlocks } from './markdown/render.tsx'
+import { sourceSliceForSelection } from './markdown/quote.ts'
 import { selectionBounds } from './selection.ts'
 import { selbarPlacement } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
@@ -482,6 +483,18 @@ export function ReviewPanel(props: any): React.ReactNode {
   }, [selMenu])
 
   const quoteFor = (bounds: SelectionBounds): { quote: string; fromSource: boolean } => {
+    // A few characters picked out of the middle of a paragraph must quote as
+    // those characters, not as the paragraph around them. Inside one block, map
+    // the selection back to the source; when that mapping is exact the slice
+    // keeps any marker the selection actually covers, and when it is not, the
+    // selected text itself is quoted (precise, without source markers).
+    if (st.doc !== undefined && bounds.blockText !== undefined && bounds.startInBlock !== undefined && bounds.endInBlock !== undefined
+      && bounds.coversBlock !== true && bounds.startLine !== undefined && bounds.endLine !== undefined) {
+      const blockSource = st.doc.text.split('\n').slice(bounds.startLine - 1, bounds.endLine).join('\n')
+      const exact = sourceSliceForSelection(blockSource, bounds.blockText, bounds.startInBlock, bounds.endInBlock)
+      if (exact !== undefined && exact.trim().length > 0) return { quote: exact.slice(0, MAX_QUOTE_CHARS), fromSource: true }
+      return { quote: bounds.text.slice(0, MAX_QUOTE_CHARS), fromSource: false }
+    }
     if (st.doc !== undefined && bounds.startLine !== undefined && bounds.endLine !== undefined) {
       const lines = st.doc.text.split('\n').slice(bounds.startLine - 1, bounds.endLine)
       const src = lines.join('\n').trim()
@@ -846,7 +859,7 @@ export function ReviewPanel(props: any): React.ReactNode {
           <div className="je-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('dialog.title')}>
             <div className="je-dialog-head">{t('dialog.title').replace('{action}', dialog.action.label ?? t(dialog.action.labelKey))}</div>
             <div className="je-dialog-meta">
-              {st.current}{dialog.bounds.startLine !== undefined ? ` · ${t('prompt.lines')} ${dialog.bounds.startLine}${dialog.bounds.endLine !== undefined && dialog.bounds.endLine !== dialog.bounds.startLine ? `–${dialog.bounds.endLine}` : ''}` : ''}{dialog.fromSource ? ` · ${t('dialog.sourceQuote')}` : ''}
+              {st.current}{dialog.bounds.startLine !== undefined ? ` · ${t('prompt.lines')} ${dialog.bounds.startLine}${dialog.bounds.endLine !== undefined && dialog.bounds.endLine !== dialog.bounds.startLine ? `–${dialog.bounds.endLine}` : ''}` : ''}{dialog.fromSource ? ` · ${t('dialog.sourceQuote')}` : ` · ${t('dialog.pickedQuote')}`}
             </div>
             <div className="je-dquote">{dialog.quote.length > 600 ? `${dialog.quote.slice(0, 600)}…` : dialog.quote}</div>
             <textarea

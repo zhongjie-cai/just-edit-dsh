@@ -143,7 +143,7 @@ describe('built client bundle activation', () => {
       'list.close', 'list.partialErrors', 'doc.notSelected', 'doc.loading', 'doc.missing', 'doc.truncated', 'doc.reload',
       'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.insert', 'action.delete', 'dialog.title',
       'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
-      'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
+      'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'dialog.pickedQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
       'prompt.instruction', 'prompt.quoteStart', 'prompt.quoteEnd', 'prompt.descriptionLabel', 'prompt.emptyDescription',
       'prompt.constraint.modify', 'prompt.constraint.insert', 'prompt.constraint.default', 'prompt.constraint.delete',
     ]

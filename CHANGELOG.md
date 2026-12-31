@@ -2,6 +2,10 @@
 
 本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
 
+## 0.8.6 — 2027-01-01
+- **引文精确到实际选中的字符**：之前"段落里选几个字、点修改后整段被当作引文"——因为引文取的是**所在块的源码行**。现在面板把 DOM 选区映射回源码：新增 `markdown/quote.ts`（渲染文本 → 源码位置的**回溯对齐**：只跨过渲染时不显示的记号/空白，或整段无文本的平衡组如链接目标；取最左一致解），只有当选中片段自身的映射**连续**（空隙仅为 `**`、`_`、空白这类）才采用源码切片，否则退回引你看到的文字——不猜、不扩大。整块被选中（整段、整条列表项）时仍走源码行（保留 `#`、列表记号）。对话框标题现在标明是哪种：「引用为 Markdown 源码」／「引用为你选中的文字」。
+- 测试 81 项：新增 6 条对齐单测（段中选字、跨越 `**`、链接标签 vs 跨越链接构造、软换行、不可对齐、越界）+ 1 条端到端（jsdom 里段中选「缓缓站」→ 对话框预览与发出的消息都只有这三个字）。
+
 ## 0.8.5 — 2026-12-31
 - **内置动作集改为「修改 / 增加 / 删除」**：原「调整」与「修改」语义重复。「增加」= 在所选位置**补写**新内容（不改写、不删去其它段落），收尾约束换成 `prompt.constraint.insert`；自定义动作的约束回退键由 `adjust` 改名 `default`（与具体动作解耦）。历史消息不受影响：内联跳转芯片只认 `【稿件审阅 · …】` 表头，自定义动作存于 localStorage 也不涉及内置 id。
 - **CI 与发布流水线**：新增 `.github/workflows/ci.yml`（每次 push / PR：`npm ci` → `npm test`，并断言仓库内 `package/client.js` 与源码同步）与 `.github/workflows/release.yml`（手动触发，选 patch/minor/major：写版本号 → **要求 CHANGELOG 已有该节** → 重新构建产物 → 跑测试 → `npm publish` → 提交并打 `v<版本>` 标签 → 建 GitHub Release 并附 tgz）。门槛脚本 `tooling/changelog.mjs`；`package.json` 加 `publishConfig.access: "public"`（scoped 包发布不再需要 `--access public`）。

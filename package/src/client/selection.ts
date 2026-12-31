@@ -8,6 +8,17 @@ export interface SelectionBounds {
   startLine?: number
   /** Largest source-line end over the selection's block ancestors. */
   endLine?: number
+  /**
+   * Set only when the whole selection lies inside one marked block: the
+   * block's rendered text, and the selection's offsets inside it, measured in
+   * rendered characters. Without these, a few characters picked out of the
+   * middle of a paragraph would quote as the entire paragraph.
+   */
+  blockText?: string
+  startInBlock?: number
+  endInBlock?: number
+  /** The selection spans the whole block, so quoting its source lines is right. */
+  coversBlock?: boolean
   /** Viewport rect of the selection (for placing the action bar). */
   top: number
   bottom: number
@@ -49,7 +60,39 @@ export function selectionBounds(container: HTMLElement): SelectionBounds | undef
   }
   const startLine = attrNum(startEl, 'data-je-s') ?? attrNum(startEl, 'data-je-e')
   const endLine = attrNum(endEl, 'data-je-e') ?? attrNum(endEl, 'data-je-s')
-  return { text, startLine, endLine, top, bottom, left, right }
+
+  // Rendered-character offsets of the selection inside its block. Measured with
+  // two throwaway ranges over the block's contents; a selection that crosses
+  // blocks has no single answer, so it simply gets no block fields.
+  let blockText: string | undefined
+  let startInBlock: number | undefined
+  let endInBlock: number | undefined
+  if (startEl !== undefined && startEl === endEl) {
+    try {
+      const before = document.createRange()
+      before.selectNodeContents(startEl)
+      before.setEnd(range.startContainer, range.startOffset)
+      const after = document.createRange()
+      after.selectNodeContents(startEl)
+      after.setStart(range.endContainer, range.endOffset)
+      const full = startEl.textContent ?? ''
+      const pre = before.toString().length
+      const post = after.toString().length
+      blockText = full
+      startInBlock = pre
+      endInBlock = full.length - post
+    } catch {
+      blockText = undefined
+      startInBlock = undefined
+      endInBlock = undefined
+    }
+  }
+
+  return {
+    text, startLine, endLine, blockText, startInBlock, endInBlock,
+    coversBlock: blockText !== undefined && blockText.trim() === text.trim(),
+    top, bottom, left, right,
+  }
 }
 
 function nodeOf(node: Node): Node {

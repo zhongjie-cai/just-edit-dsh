@@ -6,6 +6,7 @@ import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
 import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress, MAX_WALK_CALLS } from '../package/src/client/fs.ts'
 import { selbarPlacement } from '../package/src/client/selection.ts'
+import { sourceSliceForSelection } from '../package/src/client/markdown/quote.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -391,5 +392,37 @@ describe('selection bar placement', () => {
     expect(right.x).toBe(232)
     const left = selbarPlacement({ left: 0, right: 30, top: 10, bottom: 24 }, { width: 400, height: 300 }, { width: 160, height: 32 })
     expect(left.x).toBe(4)
+  })
+})
+
+describe('quoting a partial selection from the source', () => {
+  it('slices exactly the characters picked out of a paragraph', () => {
+    const src = '他缓缓站起身，望向窗外。'
+    expect(sourceSliceForSelection(src, src, 1, 4)).toBe('缓缓站')
+    expect(sourceSliceForSelection(src, src, 7, 11)).toBe('望向窗外')
+    expect(sourceSliceForSelection(src, src, 9, 12)).toBe('窗外。')
+  })
+  it('keeps the markers the selection covers and drops the ones it does not', () => {
+    const src = '他**缓缓**站起身'
+    const rendered = '他缓缓站起身'
+    expect(sourceSliceForSelection(src, rendered, 1, 3), 'inside the bold span').toBe('缓缓')
+    expect(sourceSliceForSelection(src, rendered, 0, 1), 'before it').toBe('他')
+    expect(sourceSliceForSelection(src, rendered, 3, 6), 'after it').toBe('站起身')
+  })
+  it('maps a link label without its destination, and refuses a selection that spans the construct', () => {
+    const src = '见[这里](https://example.com)吧'
+    const rendered = '见这里吧'
+    expect(sourceSliceForSelection(src, rendered, 1, 3)).toBe('这里')
+    expect(sourceSliceForSelection(src, rendered, 0, 4), 'the destination is not part of the pick').toBeUndefined()
+  })
+  it('survives a soft-wrapped paragraph, where the renderer drops the newline', () => {
+    const src = '第一段\n续的第二段'
+    const rendered = '第一段续的第二段'
+    expect(sourceSliceForSelection(src, rendered, 2, 6)).toBe('段\n续的第')
+  })
+  it('refuses to align text that is not the same block', () => {
+    expect(sourceSliceForSelection('# 标题', '完全不同的文字', 0, 3)).toBeUndefined()
+    expect(sourceSliceForSelection('abc', 'abc', 2, 2), 'empty selection').toBeUndefined()
+    expect(sourceSliceForSelection('abc', 'abc', 0, 9), 'past the end').toBeUndefined()
   })
 })

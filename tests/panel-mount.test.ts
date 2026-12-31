@@ -853,6 +853,45 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('quotes the characters actually picked, not the paragraph around them', async () => {
+    const restore = patchRects()
+    try {
+      const { host, t, prompts, flush, cleanup, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      // The source line is 「他缓缓站起身。」; pick 缓缓站 out of its middle.
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      const textNode = paragraph?.firstChild
+      if (paragraph === null || textNode === null) throw new Error('paragraph block not found')
+      const range = document.createRange()
+      range.setStart(textNode, 1)
+      range.setEnd(textNode, 4)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      await click(host.querySelector('.je-body') as HTMLElement, 'mouseup')
+      const modify = Array.from(host.querySelectorAll('.je-selbar button')).find(b => b.textContent === t('action.modify'))
+      if (modify === undefined) throw new Error('modify action missing')
+      await click(modify)
+
+      expect(host.querySelector('.je-dquote')?.textContent, 'the dialog previews the pick').toBe('缓缓站')
+      expect(host.textContent).toContain(t('dialog.sourceQuote'))
+
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))!
+      await click(send)
+      await flush(3)
+      expect(prompts).toHaveLength(1)
+      const message = prompts[0]
+      const quoted = message.slice(
+        message.indexOf(t('prompt.quoteStart')) + t('prompt.quoteStart').length,
+        message.indexOf(t('prompt.quoteEnd')),
+      ).trim()
+      expect(quoted, 'the agent is asked about the picked characters only').toBe('缓缓站')
+      await cleanup()
+    } finally {
+      restore()
+    }
+  })
+
   it('reports the loaded build in the panel settings view', async () => {
     const { PLUGIN_VERSION } = await import('../package/src/client/version.ts')
     const { host, t, cleanup, click } = await mountPanel()
