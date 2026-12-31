@@ -5,11 +5,13 @@ import { createStore } from './store.ts'
 import type { PanelState, StoreHandle } from './store.ts'
 import { headingAnchors, renderBlocks } from './markdown/render.tsx'
 import { selectionBounds } from './selection.ts'
+import { selbarPlacement } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
 import { fileAddress, isManuscriptPath, parseFileResource, relativizePath, resolveDocLink, sessionWorkspace } from './fs.ts'
 import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
+import { PLUGIN_VERSION } from './version.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
 export interface PanelDeps {
@@ -374,6 +376,8 @@ export function ReviewPanel(props: any): React.ReactNode {
   // Selection menu, shared by mouse-up and `selectionchange` (keyboard
   // selection with Shift+arrows after any focus lands in the text).
   const dismissedSel = useRef<string | undefined>()
+  /** The bar's measured size, kept so the next selection is placed in one pass. */
+  const selbarSize = useRef({ width: 0, height: 32 })
   const buildSelMenu = (): SelMenu | undefined => {
     const body = bodyRef.current
     const root = rootRef.current
@@ -381,10 +385,15 @@ export function ReviewPanel(props: any): React.ReactNode {
     const bounds = selectionBounds(body)
     if (bounds === undefined) return undefined
     const box = root.getBoundingClientRect()
-    const below = bounds.top - box.top < 44
-    const x = (bounds.left + bounds.right) / 2 - box.left
-    const y = below ? bounds.bottom - box.top + 8 : bounds.top - box.top - 40
-    return { bounds, x, y }
+    // Panel-local rect; the bar goes under the text (see `selbarPlacement`).
+    const rect = {
+      left: bounds.left - box.left,
+      right: bounds.right - box.left,
+      top: bounds.top - box.top,
+      bottom: bounds.bottom - box.top,
+    }
+    const at = selbarPlacement(rect, { width: root.clientWidth, height: root.clientHeight }, selbarSize.current)
+    return { bounds, x: at.x, y: at.y }
   }
   const onMouseUp = (): void => {
     const sm = buildSelMenu()
@@ -448,15 +457,28 @@ export function ReviewPanel(props: any): React.ReactNode {
     return q === '' ? st.files : st.files.filter(f => f.path.toLowerCase().includes(q))
   }, [listQuery, st.files])
 
-  // Clamp the bar inside the panel using its measured width (language-dependent).
+  // Re-place the bar with its measured size: the width is language-dependent and
+  // the height decides whether the below-the-text spot still fits.
   useLayoutEffect(() => {
     const bar = selbarRef.current
     const root = rootRef.current
     if (bar === null || root === null || selMenu === undefined) return
-    const w = bar.offsetWidth
-    const max = Math.max(4, root.clientWidth - w - 8)
-    const left = Math.min(Math.max(4, selMenu.x - w / 2), max)
-    bar.style.left = `${left}px`
+    const size = { width: bar.offsetWidth, height: bar.offsetHeight }
+    if (size.width === 0 && size.height === 0) return
+    selbarSize.current = size
+    const box = root.getBoundingClientRect()
+    const at = selbarPlacement(
+      {
+        left: selMenu.bounds.left - box.left,
+        right: selMenu.bounds.right - box.left,
+        top: selMenu.bounds.top - box.top,
+        bottom: selMenu.bounds.bottom - box.top,
+      },
+      { width: root.clientWidth, height: root.clientHeight },
+      size,
+    )
+    bar.style.left = `${at.x}px`
+    bar.style.top = `${at.y}px`
   }, [selMenu])
 
   const quoteFor = (bounds: SelectionBounds): { quote: string; fromSource: boolean } => {
@@ -687,6 +709,11 @@ export function ReviewPanel(props: any): React.ReactNode {
               className="je-btn2"
               onClick={() => { const next = [...customActions, { id: `c${Date.now().toString(36)}`, label: '', instruction: '' }]; setCustomActions(next); persistActions(next) }}
             >+ {t('action.add')}</button>
+          </div>
+          <div className="je-settings-row">
+            <span className="je-hint">{t('settings.version')}</span>
+            <span className="je-spacer" />
+            <span className="je-note" title={t('settings.versionHint')}>v{PLUGIN_VERSION}</span>
           </div>
         </div>
       )}

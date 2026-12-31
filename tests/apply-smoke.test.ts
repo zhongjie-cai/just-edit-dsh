@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Activation smoke test: execute the BUILT client.js through a simulated
  * ModuleLoader and a fake Cordis client context, asserting every registration
  * the panel relies on happens correctly. Catches wiring regressions
@@ -139,6 +139,7 @@ describe('built client bundle activation', () => {
     const used = [
       'tab.title', 'guide.title', 'guide.description', 'status.idle', 'status.running', 'status.updated', 'status.viewChanges', 'status.queued', 'panel.error',
       'watch.on', 'watch.off', 'list.title', 'list.loading', 'list.empty', 'list.error', 'list.retry', 'list.truncated',
+      'list.scanning', 'list.cancel', 'settings.version', 'settings.versionHint',
       'list.close', 'list.partialErrors', 'doc.notSelected', 'doc.loading', 'doc.missing', 'doc.truncated', 'doc.reload',
       'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.adjust', 'action.delete', 'dialog.title',
       'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
@@ -151,5 +152,15 @@ describe('built client bundle activation', () => {
       expect(r.dictionaries!.en[key], `en.${key}`).toBeTruthy()
     }
     r.dispose()
+  })
+})
+
+describe('built bundle identity', () => {
+  it('stamps name and version into the bundle so the panel reports the real build', () => {
+    const src = readFileSync(bundlePath, 'utf8')
+    const pkg = JSON.parse(readFileSync(path.resolve(__dirname, '../package/package.json'), 'utf8')) as { name: string; version: string }
+    expect(src, 'the module id is the package name').toContain(JSON.stringify(pkg.name))
+    expect(src, 'the esbuild define carries the release version').toContain(JSON.stringify(pkg.version))
+    expect(src, 'no unsubstituted define token survives').not.toContain('__PLUGIN_VERSION__')
   })
 })

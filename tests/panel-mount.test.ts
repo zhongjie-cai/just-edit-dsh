@@ -853,6 +853,45 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('reports the loaded build in the panel settings view', async () => {
+    const { PLUGIN_VERSION } = await import('../package/src/client/version.ts')
+    const { host, t, cleanup, click } = await mountPanel()
+    const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('settings.title'))!
+    await click(gear)
+    expect(host.textContent).toContain(t('settings.version'))
+    expect(host.textContent, 'a user on a phone can tell which build is loaded').toContain(`v${PLUGIN_VERSION}`)
+    await cleanup()
+  })
+
+  it('anchors the selection action bar below the text, clear of native selection UI', async () => {
+    const restore = patchRects()
+    try {
+      const { host, t, flush, cleanup, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      // jsdom reports no layout; give the panel a box so the fit decision is real.
+      const root = host.querySelector('.je-root') as HTMLElement
+      Object.defineProperty(root, 'clientHeight', { value: 600, configurable: true })
+      Object.defineProperty(root, 'clientWidth', { value: 400, configurable: true })
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      const textNode = paragraph?.firstChild
+      if (paragraph === null || textNode === null) throw new Error('paragraph block not found')
+      const range = document.createRange()
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, 4)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      await click(host.querySelector('.je-body') as HTMLElement, 'mouseup')
+      const bar = host.querySelector('.je-selbar') as HTMLElement | null
+      expect(bar, 'the bar appears').not.toBeNull()
+      // The fake selection rect bottoms out at 114; the bar must sit under it.
+      expect(Number.parseFloat(bar!.style.top), 'below the selection').toBe(122)
+      await cleanup()
+    } finally {
+      restore()
+    }
+  })
+
   it('streams partial listings and can stop a slow walk', async () => {
     // A slow wire: the root answers, then a subdirectory never does until the
     // user stops the walk. The panel must show what it has, not sit on "listing".

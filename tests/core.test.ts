@@ -5,6 +5,7 @@ import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
 import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress, MAX_WALK_CALLS } from '../package/src/client/fs.ts'
+import { selbarPlacement } from '../package/src/client/selection.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -348,5 +349,28 @@ describe('file-resource address handling', () => {
     expect(resolveDocLink('D:\\w\\novel\\ch01.md', 'ch02.md')).toBe('D:\\w\\novel\\ch02.md')
     // Nothing usable remains after stripping the fragment.
     expect(resolveDocLink('/w/a.md', '#top')).toBeUndefined()
+  })
+})
+
+describe('selection bar placement', () => {
+  const bar = { width: 80, height: 32 }
+  it('puts the bar under the selected text, clear of the browser/phone selection UI', () => {
+    const at = selbarPlacement({ left: 20, right: 140, top: 100, bottom: 114 }, { width: 400, height: 300 }, bar)
+    expect(at.y, 'a gap below the selection').toBe(122)
+    expect(at.x, 'centered on the selection').toBe(40)
+  })
+  it('flips above only when the bar would not fit below inside the panel', () => {
+    const at = selbarPlacement({ left: 20, right: 140, top: 250, bottom: 264 }, { width: 400, height: 300 }, bar)
+    expect(at.y).toBe(210)
+  })
+  it('keeps the bar inside the panel when neither side fits', () => {
+    const at = selbarPlacement({ left: 20, right: 140, top: 40, bottom: 60 }, { width: 400, height: 100 }, bar)
+    expect(at.y).toBe(64)
+  })
+  it('clamps the bar horizontally for long localized labels', () => {
+    const right = selbarPlacement({ left: 300, right: 390, top: 10, bottom: 24 }, { width: 400, height: 300 }, { width: 160, height: 32 })
+    expect(right.x).toBe(232)
+    const left = selbarPlacement({ left: 0, right: 30, top: 10, bottom: 24 }, { width: 400, height: 300 }, { width: 160, height: 32 })
+    expect(left.x).toBe(4)
   })
 })

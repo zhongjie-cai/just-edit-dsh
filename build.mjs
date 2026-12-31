@@ -16,9 +16,11 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const pkgDir = path.join(root, 'package')
-// The module id the browser loader registers is the published package name:
-// one source of truth, so renaming the bundle never leaves a stale id behind.
-const moduleId = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).name
+// The module id the browser loader registers is the published package name, and
+// the version the panel reports is the same file's `version`: one source of
+// truth, so a rename or a release never leaves a stale identity behind.
+const pkg = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8'))
+const moduleId = pkg.name
 
 /** Import `*.css` as a JS module with the stylesheet text as default export. */
 const cssTextPlugin = {
@@ -49,6 +51,9 @@ const options = {
   legalComments: 'none',
   sourcemap: false,
   minify: false,
+  // Stamped into the bundle; `src/client/version.ts` reads it. Source tests
+  // compile without esbuild, where that module falls back to "dev".
+  define: { __PLUGIN_VERSION__: JSON.stringify(pkg.version) },
   plugins: [cssTextPlugin],
 }
 

@@ -2,6 +2,10 @@
 
 本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
 
+## 0.8.4 — 2026-12-31
+- **面板 ⚙ 显示插件版本**：设置视图底部新增「插件版本 v<x.y.z>」一行，反映**当前浏览器已加载**的那一份；版本号在构建时由 `package/package.json` 经 esbuild `define` 打进 `client.js`（与模块 id 同一真源，见 `src/client/version.ts`），并加了构建断言（包名与版本号都在产物里、无残留 define 占位符）。
+- **选区动作条改到所选文字下方**：原先默认浮在选区上方，与浏览器/手机自带的选区菜单（iOS 气泡、Android 操作条、Chrome 弹窗）撞位；现在默认在下（间距 8px），只有下方放不下时才翻到上方，两侧都放不下时贴着面板底部。位置计算抽成纯函数 `selbarPlacement`（4 个单测），并用实测宽高二次校正（本地化后按钮变长也不会溢出）。
+
 ## 0.8.3 — 2026-12-31
 - **修复慢 wire 下列表"卡在正在列举稿件"**：列举改为**边爬边出结果**（每个目录返回即更新列表，显示"已扫描 N 个目录…"），并新增**「停止扫描」**（保留已发现条目）。
 - **剪掉重目录**：`node_modules`、`dist`、`build`、`out`、`target`、`coverage`、`vendor`、`__pycache__`、`.venv`/`venv`、`.next`/`.nuxt`/`.cache`/`.turbo`/`.pnpm-store`/`.gradle`/`.m2`/`.parcel-cache` 等不再进入队列（远程客户端每个目录都是一次往返，手机浏览器上这正是分钟级卡顿的主因）。

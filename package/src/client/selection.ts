@@ -56,6 +56,43 @@ function nodeOf(node: Node): Node {
   return node.nodeType === Node.TEXT_NODE ? (node.parentElement ?? node) : node
 }
 
+/** A rect in the panel's own coordinate space (panel top-left = 0,0). */
+export interface PanelRect {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/**
+ * Where to put the selection action bar.
+ *
+ * It goes **below** the selected text by default: browsers and phones anchor
+ * their own selection UI (the iOS bubble, the Android action row, Chrome's
+ * popup) at or above the selection, and a bar sitting there fights the user
+ * for the same pixels. The bar flips above only when it would not fit below
+ * inside the panel; if it fits neither, it stays as low as the panel allows.
+ * @param sel - the selection rect in panel-local coordinates.
+ * @param view - the panel's client size.
+ * @param bar - the bar's measured size.
+ * @returns the bar's left/top in panel-local coordinates.
+ */
+export function selbarPlacement(
+  sel: PanelRect,
+  view: { width: number; height: number },
+  bar: { width: number; height: number },
+): { x: number; y: number } {
+  const gap = 8
+  const edge = 4
+  const centerX = (sel.left + sel.right) / 2 - bar.width / 2
+  const x = Math.min(Math.max(edge, centerX), Math.max(edge, view.width - bar.width - edge * 2))
+  const below = sel.bottom + gap
+  const above = sel.top - bar.height - gap
+  if (below + bar.height <= view.height - edge) return { x, y: below }
+  if (above >= edge) return { x, y: above }
+  return { x, y: Math.max(edge, Math.min(below, view.height - bar.height - edge)) }
+}
+
 /** Nearest ancestor (inclusive) that carries a block line marker. */
 function blockAncestor(node: Node, container: HTMLElement): HTMLElement | undefined {
   let el = node instanceof Element ? node : node.parentElement

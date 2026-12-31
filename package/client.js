@@ -110,6 +110,8 @@ var zh = {
   "settings.replace": "\u63A5\u7BA1 Markdown / \u6587\u672C\u6587\u4EF6\uFF08\u53D6\u4EE3\u5185\u7F6E\u9884\u89C8\uFF09",
   "settings.title": "\u5BA1\u9605\u9762\u677F\u8BBE\u7F6E",
   "settings.replaceHint": "\u5F00\u542F\u540E\uFF0C\u5168\u4EA7\u54C1\u7684 .md/.txt \u94FE\u63A5\u90FD\u6539\u5728\u5BA1\u9605\u9762\u677F\u6253\u5F00\uFF1B\u5173\u95ED\u65F6\u4EC5\u6309\u4F4F Shift \u70B9\u51FB .md/.txt \u4F1A\u8FDB\u5BA1\u9605\u9762\u677F\uFF0C\u5176\u4F59\u8D70\u5185\u7F6E\u9884\u89C8\u3002",
+  "settings.version": "\u63D2\u4EF6\u7248\u672C",
+  "settings.versionHint": "\u5F53\u524D\u6D4F\u89C8\u5668\u5DF2\u52A0\u8F7D\u7684\u63D2\u4EF6\u7248\u672C\uFF1B\u5347\u7EA7\u540E\u8981\u5237\u65B0\u9875\u9762\uFF08\u624B\u673A\u6D4F\u89C8\u5668\u540C\u6837\uFF09\u624D\u4F1A\u751F\u6548\u3002",
   "settings.on": "\u5F00",
   "settings.off": "\u5173",
   "menu.open": "\u7528\u5BA1\u9605\u9762\u677F\u6253\u5F00",
@@ -189,6 +191,8 @@ var en = {
   "settings.replace": "Take over Markdown / text files (replace the built-in preview)",
   "settings.title": "Review panel settings",
   "settings.replaceHint": "On: every .md/.txt link opens in the review panel. Off: only Shift+click on a .md/.txt opens it here; other links use the built-in preview.",
+  "settings.version": "Plugin version",
+  "settings.versionHint": "The version this browser has loaded; refresh the page (phone browsers too) after an update.",
   "settings.on": "On",
   "settings.off": "Off",
   "menu.open": "Open in review panel",
@@ -1344,6 +1348,17 @@ function selectionBounds(container) {
 function nodeOf(node) {
   return node.nodeType === Node.TEXT_NODE ? node.parentElement ?? node : node;
 }
+function selbarPlacement(sel, view, bar) {
+  const gap = 8;
+  const edge = 4;
+  const centerX = (sel.left + sel.right) / 2 - bar.width / 2;
+  const x = Math.min(Math.max(edge, centerX), Math.max(edge, view.width - bar.width - edge * 2));
+  const below = sel.bottom + gap;
+  const above = sel.top - bar.height - gap;
+  if (below + bar.height <= view.height - edge) return { x, y: below };
+  if (above >= edge) return { x, y: above };
+  return { x, y: Math.max(edge, Math.min(below, view.height - bar.height - edge)) };
+}
 function blockAncestor(node, container) {
   let el = node instanceof Element ? node : node.parentElement;
   while (el !== null && el !== void 0 && container.contains(el)) {
@@ -1414,6 +1429,9 @@ function noteShiftClick() {
 function shiftClickActive(windowMs = 400) {
   return Date.now() - lastShiftClickAt <= windowMs;
 }
+
+// package/src/client/version.ts
+var PLUGIN_VERSION = true ? "0.8.4" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -1681,6 +1699,7 @@ function ReviewPanel(props) {
     };
   }, [selMenu]);
   const dismissedSel = (0, import_react2.useRef)();
+  const selbarSize = (0, import_react2.useRef)({ width: 0, height: 32 });
   const buildSelMenu = () => {
     const body = bodyRef.current;
     const root = rootRef.current;
@@ -1688,10 +1707,14 @@ function ReviewPanel(props) {
     const bounds = selectionBounds(body);
     if (bounds === void 0) return void 0;
     const box = root.getBoundingClientRect();
-    const below = bounds.top - box.top < 44;
-    const x = (bounds.left + bounds.right) / 2 - box.left;
-    const y = below ? bounds.bottom - box.top + 8 : bounds.top - box.top - 40;
-    return { bounds, x, y };
+    const rect = {
+      left: bounds.left - box.left,
+      right: bounds.right - box.left,
+      top: bounds.top - box.top,
+      bottom: bounds.bottom - box.top
+    };
+    const at = selbarPlacement(rect, { width: root.clientWidth, height: root.clientHeight }, selbarSize.current);
+    return { bounds, x: at.x, y: at.y };
   };
   const onMouseUp = () => {
     const sm = buildSelMenu();
@@ -1767,10 +1790,22 @@ function ReviewPanel(props) {
     const bar = selbarRef.current;
     const root = rootRef.current;
     if (bar === null || root === null || selMenu === void 0) return;
-    const w = bar.offsetWidth;
-    const max = Math.max(4, root.clientWidth - w - 8);
-    const left = Math.min(Math.max(4, selMenu.x - w / 2), max);
-    bar.style.left = `${left}px`;
+    const size = { width: bar.offsetWidth, height: bar.offsetHeight };
+    if (size.width === 0 && size.height === 0) return;
+    selbarSize.current = size;
+    const box = root.getBoundingClientRect();
+    const at = selbarPlacement(
+      {
+        left: selMenu.bounds.left - box.left,
+        right: selMenu.bounds.right - box.left,
+        top: selMenu.bounds.top - box.top,
+        bottom: selMenu.bounds.bottom - box.top
+      },
+      { width: root.clientWidth, height: root.clientHeight },
+      size
+    );
+    bar.style.left = `${at.x}px`;
+    bar.style.top = `${at.y}px`;
   }, [selMenu]);
   const quoteFor = (bounds) => {
     if (st.doc !== void 0 && bounds.startLine !== void 0 && bounds.endLine !== void 0) {
@@ -1977,7 +2012,7 @@ function ReviewPanel(props) {
     },
     "+ ",
     t("action.add")
-  ))), showList && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "navigation", "aria-label": t("list.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("list.title")), /* @__PURE__ */ import_react2.default.createElement(
+  )), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.version")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note", title: t("settings.versionHint") }, "v", PLUGIN_VERSION))), showList && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "navigation", "aria-label": t("list.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("list.title")), /* @__PURE__ */ import_react2.default.createElement(
     "input",
     {
       className: "je-search",
