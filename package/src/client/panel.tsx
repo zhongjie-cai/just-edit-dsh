@@ -150,8 +150,10 @@ export function ReviewPanel(props: any): React.ReactNode {
       void (async () => {
         try {
           // `readBytes` resolves a relative location against the absolute
-          // base file (the one call that still accepts a relative path).
-          const r = await (deps.remote as { readBytes?: (s: unknown, l: { path: string }, o: { baseFile?: string }) => Promise<{ ok: boolean; value?: { data?: Uint8Array | number[] } }> }).readBytes(sessionId, { path: relUrl }, { baseFile: doc.absolutePath })
+          // base file (the one call that still accepts a relative path) — but
+          // it must still name the Session's execution host.
+          const hostId = sessionWorkspace(deps.sessions, sessionId)?.hostId
+          const r = await (deps.remote as { readBytes?: (s: unknown, l: { path: string; hostId?: string }, o: { baseFile?: string }) => Promise<{ ok: boolean; value?: { data?: Uint8Array | number[] } }> }).readBytes(sessionId, { path: relUrl, ...(hostId === undefined ? {} : { hostId }) }, { baseFile: doc.absolutePath })
           if (r?.ok !== true || r.value?.data === undefined) return
           const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data)
           const type = imageMime(relUrl)

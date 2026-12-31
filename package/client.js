@@ -1360,7 +1360,8 @@ function ReviewPanel(props) {
       imgPending.current.add(key);
       void (async () => {
         try {
-          const r = await deps.remote.readBytes(sessionId, { path: relUrl }, { baseFile: doc.absolutePath });
+          const hostId = sessionWorkspace(deps.sessions, sessionId)?.hostId;
+          const r = await deps.remote.readBytes(sessionId, { path: relUrl, ...hostId === void 0 ? {} : { hostId } }, { baseFile: doc.absolutePath });
           if (r?.ok !== true || r.value?.data === void 0) return;
           const bytes = r.value.data instanceof Uint8Array ? r.value.data : Uint8Array.from(r.value.data);
           const type = imageMime(relUrl);
