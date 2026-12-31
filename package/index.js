@@ -59,8 +59,9 @@ export function apply(ctx, config = {}) {
     description:
       'Record a manuscript review request for the human reviewer: a named passage of a manuscript file plus what to do with it. '
       + 'Use it when the review should reach the human outside the web review panel (native clients, TUI, headless), or when the agent wants the human to review a specific passage. '
-      + 'The request is written into the conversation as a structured 【稿件审阅 · action】 block the human sees in any client; it does not edit files. '
-      + 'The human answers either from the Manuscript review panel (select → action → send) or by replying in the conversation.',
+      + 'The request is recorded as a call card in the conversation (title 「稿件审阅」, with a clickable file+line link) and its text is returned here verbatim. '
+      + 'When telling the human about it, point them to this call card — in the web GUI its file link opens the Manuscript review panel on that passage; do NOT claim the review panel shows the request by itself. '
+      + 'The human answers either from the review panel (select → action → send) or by replying in the conversation.',
     parameters: {
       type: 'object',
       additionalProperties: false,
