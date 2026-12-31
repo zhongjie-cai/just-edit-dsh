@@ -101,7 +101,7 @@ agent 运行期间，用户可以在面板里切换到其他稿件继续审阅�
 
 | # | 问题 | 推荐 |
 |---|---|---|
-| Q1 | "dsh-go" 具体指哪个项目？（社区 Go 重写宿主 [lomehong/dsh-go](https://github.com/lomehong/dsh-go)？[JopenChen/dsh-go](https://github.com/JopenChen/dsh-go) 库形态？还是内部版本？）该宿主是否加载 profile bundle 的 Client 模块？ | 按"Go 宿主保持 Web 客户端 + Remote wire 契约"设计（Client-first，Host 零逻辑），并在设计文档给兼容矩阵 |
+| Q1 | ~~"dsh-go" 具体指哪个项目？~~ **已确认（用户）**：指 [ccch1mneyyy/dsh-go（DSH Go）](https://github.com/ccch1mneyyy/dsh-go)——Flutter 社区客户端，桌面形态内置官方 DSH 运行时（本开发环境即运行其上），会正常装载 profile bundle 的 Host+Client 模块。 | 已按 Client-first 设计并核实兼容（DESIGN §9） |
 | Q2 | 面板位置：右侧栏标签（可与对话并排，推荐）还是独立整页（像 Forge Review 占 `main`）？ | 右侧栏标签起步，另提供"宽模式"开关 |
 | Q3 | 默认动作集：修改/调整/删除三项起步？是否加「询问」（不改稿）？ | v1 做 修改/调整/删除；「询问」作为 v1.1 第一项 |
 | Q4 | 运行中发起新请求的默认模式：排队（queue）还是打断（steer）？ | queue（与输入框默认一致），对话框中提供"立即引导(steer)"开关（P1） |

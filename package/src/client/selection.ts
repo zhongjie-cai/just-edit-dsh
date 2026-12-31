@@ -41,16 +41,15 @@ export function selectionBounds(container: HTMLElement): SelectionBounds | undef
   const left = Math.min(...rects.map(r => r.left))
   const right = Math.max(...rects.map(r => r.right))
 
-  const start = startEl !== undefined ? Number(startEl.getAttribute('data-je-s')) : Number(startEl?.getAttribute('data-je-e'))
-  const startLine = Number.isFinite(start) ? start : undefined
-  const endAttr = endEl?.getAttribute('data-je-e') ?? endEl?.getAttribute('data-je-s')
-  const end = endAttr !== undefined ? Number(endAttr) : undefined
-  return {
-    text,
-    startLine,
-    endLine: Number.isFinite(end ?? Number.NaN) ? end : undefined,
-    top, bottom, left, right,
+  const attrNum = (el: HTMLElement | undefined, attr: string): number | undefined => {
+    const raw = el?.getAttribute(attr)
+    if (raw === undefined) return undefined
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : undefined
   }
+  const startLine = attrNum(startEl, 'data-je-s') ?? attrNum(startEl, 'data-je-e')
+  const endLine = attrNum(endEl, 'data-je-e') ?? attrNum(endEl, 'data-je-s')
+  return { text, startLine, endLine, top, bottom, left, right }
 }
 
 function nodeOf(node: Node): Node {

@@ -62,7 +62,7 @@
 ## M5 文档与交付
 
 1. `package/docs/DETAIL.md`（功能/用法/限制，zh+en 视宿主策略）与 `locale` 完善；预览图可选。
-2. 根 README：安装（Plugins > Add plugin / `install_bundle`）、开发（`node build.mjs --watch`）、dsh-go 兼容矩阵落地情况（Q1 确认后）。
+2. 根 README：安装（Plugins > Add plugin / `install_bundle`）、开发（`node build.mjs --watch`）、DSH Go 兼容矩阵落地情况（Q1 已确认：DSH Go 内置官方 DSH 运行时，兼容已核实）。
 3. 最终页面走查 + 截图存档 `docs/screenshots/`；git 提交。
 
 ## 依赖与前置
@@ -77,4 +77,4 @@
 | slot/tab 契约在 rc 版本间漂移 | M0 受阻 | 对照 0.3.0-rc.4 已安装源码；`engines.dsh` 锁下界 |
 | `workspaceFiles.changes` 语义差异（帧类型） | M3 | 实现前读 `dsh-api-workspace-files` types；降级：轮询 `stat` |
 | 大 Markdown 渲染卡顿 | 性能 | 1 MiB 上限 + 截断提示；虚拟滚动为 v2 |
-| dsh-go 实际不支持 Client 模块装载 | FR-10 | §9 降级路径：纯 client.js 注入说明；需求方确认 |
+| 纯 wire 宿主（非官方运行时）不支持 Client 模块装载 | FR-10 | §9 降级路径：纯 client.js 注入说明；已确认 DSH Go 桌面内置官方运行时，此风险仅对未来第三方 wire 宿主成立 |

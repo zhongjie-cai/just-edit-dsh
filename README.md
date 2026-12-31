@@ -1,6 +1,6 @@
 # just-edit-dsh
 
-把 [just-edit](https://github.com/zhongjie-cai/just-edit) 的「浏览稿件 → 选中文字 → 让 AI 改 → 实时跟进」核心体验做成 **DeepSeek Harness（DSH）插件**，并采用对 **dsh-go** 友好的架构（全部逻辑在浏览器 Client 模块，宿主零 JS 逻辑）。
+把 [just-edit](https://github.com/zhongjie-cai/just-edit) 的「浏览稿件 → 选中文字 → 让 AI 改 → 实时跟进」核心体验做成 **DeepSeek Harness（DSH）插件**，同时兼容 [DSH Go](https://github.com/ccch1mneyyy/dsh-go)（社区 Flutter 客户端，桌面端内置官方 DSH 运行时）。架构为 **Client-first**：全部业务逻辑在浏览器 Client 模块，宿主侧零 JS 逻辑，只依赖标准 Remote wire 契约。
 
 ## 它做什么
 

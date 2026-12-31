@@ -47,7 +47,7 @@ function renderBlock(block: MdBlock, key: number, opts: MdRenderOptions): ReactN
     case 'hr':
       return React.createElement('hr', { key, className: 'je-hr', ...blockProps(block, opts) })
     case 'quote':
-      return React.createElement('blockquote', { key, className: 'je-quote', ...blockProps(block, opts) }, renderBlocks(block.children, opts))
+      return React.createElement('blockquote', { key, className: 'je-bq', ...blockProps(block, opts) }, renderBlocks(block.children, opts))
     case 'list':
       return renderList(block, key, opts)
     case 'table':

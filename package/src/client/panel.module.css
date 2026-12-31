@@ -188,7 +188,7 @@
 
 .je-doc .je-h + .je-p,
 .je-doc .je-list + .je-p,
-.je-doc .je-quote + .je-p {
+.je-doc .je-bq + .je-p {
   text-indent: 0;
 }
 
@@ -205,7 +205,7 @@
   margin-right: 6px;
 }
 
-.je-quote {
+.je-bq {
   margin: 0.7em 0;
   padding: 0.2em 0.9em;
   border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));
@@ -369,7 +369,7 @@
   font-size: 12px;
 }
 
-.je-quote {
+.je-dquote {
   max-height: 140px;
   overflow: auto;
   padding: 6px 10px;
@@ -380,6 +380,16 @@
   border: none;
   opacity: 1;
   margin: 0;
+  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);
+}
+
+.je-watch {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.je-watch-off {
+  color: var(--dsw-alias-warning-color, #d29922);
 }
 
 .je-input {

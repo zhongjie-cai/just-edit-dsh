@@ -41,15 +41,18 @@ export interface StoreDeps {
 
 const STORAGE_PREFIX = 'just-edit-review:'
 
-/** Create, run, and dispose the store for one panel mount. */
-export function createStore(deps: StoreDeps): {
+/** The store facade one panel mount owns. */
+export interface StoreHandle {
   getSnapshot: () => PanelState
   subscribe: (listener: () => void) => () => void
   refreshList: () => void
   open: (path: string) => void
   retry: () => void
   dispose: () => void
-} {
+}
+
+/** Create, run, and dispose the store for one panel mount. */
+export function createStore(deps: StoreDeps): StoreHandle {
   let state: PanelState = {
     listStatus: 'loading', files: [], listTruncated: false, listErrors: 0,
     docStatus: 'none', blocks: [], changedRanges: [], watching: false,
@@ -66,17 +69,20 @@ export function createStore(deps: StoreDeps): {
   let docRun = 0
   let watchAbort: AbortController | undefined
   let docAbort: AbortController | undefined
+  let listAbort: AbortController | undefined
+  let rescanAbort: AbortController | undefined
 
   const storageKey = (): string => `${STORAGE_PREFIX}${String(deps.sessionId)}`
 
   // ---- listing ----
   async function runList(): Promise<void> {
     const run = ++listRun
-    const ac = new AbortController()
+    listAbort?.abort()
+    listAbort = new AbortController()
     if (disposed) return
     if (state.listStatus !== 'ready') publish({ listStatus: 'loading' })
     try {
-      const listing = await walkManuscripts(deps.remote, deps.sessionId, ac.signal)
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, listAbort.signal)
       if (run !== listRun || disposed) return
       publish({
         listStatus: 'ready',
@@ -107,7 +113,9 @@ export function createStore(deps: StoreDeps): {
           clearTimeout(dirTimer)
           dirTimer = setTimeout(() => {
             void (async () => {
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, new AbortController().signal)
+              rescanAbort?.abort()
+              rescanAbort = new AbortController()
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, rescanAbort.signal)
               if (disposed) return
               const signature = JSON.stringify(listing.files.map(f => f.path))
               if (signature !== knownSignature) {
@@ -193,14 +201,20 @@ export function createStore(deps: StoreDeps): {
             const path = state.current
             if (path === undefined) return
             // Debounce bursts of saves into one reload (300ms, per PLAN M3).
+            // The reload is bound to this file: if the panel switched documents
+            // within the window, the stale reload is dropped (race fix).
             clearTimeout(watchDebounce)
-            watchDebounce = setTimeout(() => { void openDoc(path, true) }, 300)
+            watchDebounce = setTimeout(() => {
+              if (!disposed && state.current === path && state.doc?.absolutePath === absolutePath) void openDoc(path, true)
+            }, 300)
           })
           return
         } catch {
           if (disposed || gen !== watchGeneration) return
+          publish({ watching: false })
           await new Promise(r => setTimeout(r, retryDelay))
           retryDelay = Math.min(15000, retryDelay * 2)
+          if (!disposed && gen === watchGeneration) publish({ watching: true })
         }
       }
     })()
@@ -233,8 +247,11 @@ export function createStore(deps: StoreDeps): {
       watchAbort?.abort()
       docAbort?.abort()
       dirAbort?.abort()
+      listAbort?.abort()
+      rescanAbort?.abort()
       clearTimeout(dirTimer)
       clearTimeout(watchDebounce)
+      clearTimeout(flashTimer)
       listeners.clear()
     },
   }

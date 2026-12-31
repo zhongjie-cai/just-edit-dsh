@@ -1,6 +1,6 @@
 # 设计文档：just-edit 审阅体验 → DSH 插件
 
-> 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.3.0-rc.4` · 兼容目标：dsh-go（见 §9）
+> 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.3.0-rc.4` · 兼容目标：DSH Go（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)，见 §9）
 
 ## 1. 总体架构
 
@@ -25,7 +25,7 @@
 
 ```
 ┌─ 为什么 Client-first ────────────────────────────────────────────────────────────┐
-│ 1. dsh-go 等 Go 重写的宿主只要保持 Web 客户端与 Remote wire 契约，插件即可复用；   │
+│ 1. 任何保持 Web 壳与 Remote wire 契约的宿主（含 DSH Go 及其连接的远端）插件皆可复用；│
 │ 2. 不新增任何 Host 扩展面 → 升级与跨实现风险最小；                                │
 │ 3. 需求闭环（列举/读取/观察/prompt/状态）在现有 wire 契约上全部可达（已核实）。    │
 └──────────────────────────────────────────────────────────────────────────────────┘
@@ -207,17 +207,17 @@ locales.ts      zh/en 文案键
 | 渲染中的选区 | 重渲染会清 DOM 选区：发起对话框后选区数据已快照，无影响 |
 | watch 流断开 | 退避重订阅；期间显示"跟进暂停"（P1） |
 
-## 9. dsh-go 兼容矩阵
+## 9. DSH Go 兼容矩阵
 
-前提（待 Q1 确认具体项目）：**dsh-go = 保持 Web 客户端与 Remote wire 契约的 Go 宿主实现**（如社区 [lomehong/dsh-go](https://github.com/lomehong/dsh-go)：语言分界画在 wire 契约上）。本插件的兼容姿态分三层：
+**已确认（Q1）**：dsh-go = **[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)（DSH Go）**——Flutter 社区客户端（Android/iOS/HarmonyOS/Windows/macOS/Linux），其桌面形态**内置并运行官方 DSH 运行时**（本机证据：`~/.dsh-go/host/versions/<hash>/lib`，且其向 DSH profile 注入自己的 Host 插件 `include:dsh-go-hive` → `web-hive-plugin.js`；本仓库开发环境即运行在该宿主上，DSH `0.3.0-rc.4`）。因此插件按普通 profile bundle 安装即可工作，无需任何适配。兼容姿态分三层：
 
 | 层 | 依赖 | dsh-go 需要 |
 |---|---|---|
-| 必须 | Remote 方法：`session.prompt/list/state/observeState/control`（经 ISession 门面）、`workspaceFiles.list/read/changes/stat` | 实现与官方一致的 wire 面（含 `changes` 流） |
-| 必须 | Web 壳的模块表（`window.__ModuleLoader__`）与 slots 体系（`sidebar.right.pane.tab` 等 key） | 复用官方 Web 前端（fork 保持）即可；否则需实现等价 slot 宿主 |
-| 降级 | bundle/patch 安装机制（把行写进 profile） | 若 Go 宿主不跑 JS Host Loader：`index.js` 无逻辑 ⇒ 只需让其装载 `client.js` 与 tab 定义；提供"手动注入 client 模块"的说明 |
+| 必须 | Remote 方法：`session.prompt/list/state/observeState/control`（经 ISession 门面）、`workspaceFiles.list/read/changes/stat` | 官方 DSH 运行时自带（DSH Go 内置）；SSH/网关连接的远端同样需要可运行的 DSH |
+| 必须 | Web 壳的模块表（`window.__ModuleLoader__`）与 slots 体系（`sidebar.right.pane.tab` 等 key） | 复用官方 Web 前端（DSH Go 的"官方 Web UI"视图即是）；其原生 UI 视图不渲染本面板 |
+| 降级 | bundle/patch 安装机制（把行写进 profile） | 若未来出现不跑 JS Host Loader 的纯 wire 宿主：`index.js` 无逻辑 ⇒ 只需装载 `client.js` 与 tab 定义；提供"手动注入 client 模块"的说明 |
 
-保证措施：Client 代码**只**用上述 Remote 方法与 slots/locale/sessions 契约；不 import `@deepseek-ai/dsh-*` 运行时模块（types-only import 允许）；不依赖任何 Host 侧 JS 插件。
+保证措施：Client 代码**只**用上述 Remote 方法与 slots/locale/sessions 契约；不 import `@deepseek-ai/dsh-*` 运行时模块（types-only import 允许）；不依赖任何 Host 侧 JS 插件；不触碰 DSH Go 自有扩展面（hive 等）。版本注意：`engines.dsh = ^0.3.0-rc.4`——DSH Go 各平台捆绑的 DSH 版本可能滞后（其 README 称移动端捆绑 rc.2）；版本不满足时安装会被阻断，属预期保护，应随宿主升级对齐。
 
 ## 10. 测试与验证
 

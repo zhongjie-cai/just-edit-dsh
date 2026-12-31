@@ -10,6 +10,8 @@ export const zh: Record<string, string> = {
   'status.running': '运行中',
   'status.updated': '已更新',
   'status.queued': '本面板排队中的请求',
+  'watch.on': '正在自动跟进文件变化',
+  'watch.off': '自动跟进已暂停（正在重连）',
 
   'list.title': '稿件列表',
   'list.loading': '正在列举稿件…',
@@ -18,12 +20,14 @@ export const zh: Record<string, string> = {
   'list.retry': '重试',
   'list.truncated': '列表已被截断',
   'list.close': '关闭列表',
+  'list.partialErrors': '{n} 个目录无法读取',
 
   'doc.notSelected': '从列表选择一篇稿件开始审阅。',
   'doc.loading': '正在读取…',
   'doc.missing': '稿件已不存在（可能被删除或移动）。',
   'doc.truncated': '文件过大，内容未完整加载。',
   'doc.reload': '重新读取',
+  'doc.retryLoad': '重试载入',
   'doc.lines': '行',
   'doc.frontmatter': '元数据（frontmatter）',
 
@@ -39,6 +43,8 @@ export const zh: Record<string, string> = {
   'dialog.hint': 'Ctrl+Enter 发送',
   'dialog.failed': '发送失败，请重试。',
   'dialog.unavailable': '当前会话不可用（可能尚未打开或已关闭）。',
+  'dialog.escWarn': '再按一次 Esc 将关闭并丢弃草稿。',
+  'dialog.sourceQuote': '引用为 Markdown 源码',
 
   'prompt.tag': '稿件审阅',
   'prompt.file': '文件',
@@ -62,6 +68,8 @@ export const en: Record<string, string> = {
   'status.running': 'Running',
   'status.updated': 'Updated',
   'status.queued': 'Requests from this panel still queued',
+  'watch.on': 'Following file changes',
+  'watch.off': 'Auto-follow paused (reconnecting)',
 
   'list.title': 'Manuscripts',
   'list.loading': 'Listing manuscripts…',
@@ -70,12 +78,14 @@ export const en: Record<string, string> = {
   'list.retry': 'Retry',
   'list.truncated': 'list truncated',
   'list.close': 'Close list',
+  'list.partialErrors': '{n} unreadable directories',
 
   'doc.notSelected': 'Pick a manuscript from the list to start reviewing.',
   'doc.loading': 'Loading…',
   'doc.missing': 'The manuscript no longer exists (deleted or moved).',
   'doc.truncated': 'File too large: content not fully loaded.',
   'doc.reload': 'Reload',
+  'doc.retryLoad': 'Retry load',
   'doc.lines': 'lines',
   'doc.frontmatter': 'Frontmatter',
 
@@ -91,6 +101,8 @@ export const en: Record<string, string> = {
   'dialog.hint': 'Ctrl+Enter to send',
   'dialog.failed': 'Failed to send, please retry.',
   'dialog.unavailable': 'The current session is unavailable (not open or closed).',
+  'dialog.escWarn': 'Press Esc again to close; the draft will be lost.',
+  'dialog.sourceQuote': 'quoted from Markdown source',
 
   'prompt.tag': 'Manuscript review',
   'prompt.file': 'File',
