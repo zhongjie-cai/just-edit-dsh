@@ -48,7 +48,7 @@ function makeRemote() {
 }
 
 /** Mount the registered panel; returns handles for driving and cleanup. */
-async function mountPanel() {
+async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   const { zh } = await import('../package/src/client/locales.ts')
   const { apply } = await import('../package/src/client/index.ts')
   const t = (k: string) => zh[k] ?? k
@@ -66,7 +66,7 @@ async function mountPanel() {
         return () => undefined
       },
     },
-    remote: { workspaceFiles: makeRemote() },
+    remote: { workspaceFiles: remoteOverride ?? makeRemote() },
     sessions: {
       binding: () => ({
         session: {
@@ -86,7 +86,9 @@ async function mountPanel() {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
-  const useSession = () => ({ running: false, pendingSubmissions: [] })
+  let sessionSnap: unknown = { running: false, pendingSubmissions: [] }
+  const useSession = () => sessionSnap
+  const setSession = (s: unknown): void => { sessionSnap = s }
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
 
   await act(async () => {
@@ -100,11 +102,13 @@ async function mountPanel() {
   const cleanup = async (): Promise<void> => {
     await act(async () => { root.unmount() })
     host.remove()
+    // Isolation: the store persists last-opened per session in localStorage.
+    localStorage.clear()
   }
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, flush, cleanup, act, click }
+  return { host, t, prompts, flush, cleanup, act, click, setSession }
 }
 
 /** Open the list and the only manuscript. */
@@ -211,5 +215,69 @@ describe('panel mount', () => {
       Range.prototype.getClientRects = rectsMethod
       Range.prototype.getBoundingClientRect = rectMethod
     }
+  })
+
+  it('live watch: a change frame reloads the document, flashes changed blocks, and raises the toast', async () => {
+    // Scripted remote with a pushable changes feed and two document versions.
+    const feed: unknown[] = []
+    let wake: (() => void) | undefined
+    let readCalls = 0
+    const DOC2 = '# 第一章\n\n他缓缓站起身，望向窗外。\n\n第二段文字。'
+    const remote = {
+      async list(_s: unknown, p: string) {
+        if (p === '') return { ok: true, value: { path: p, entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
+        if (p === 'novel') return { ok: true, value: { path: p, entries: [{ name: 'ch01.md', type: 'file' as const }], truncated: false } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async read() {
+        readCalls++
+        const text = readCalls === 1 ? DOC : DOC2
+        return { ok: true, value: { absolutePath: '/w/novel/ch01.md', version: readCalls === 1 ? 'v1' : 'v2', offset: 1, text, lines: text.split('\n').length, eof: true } }
+      },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _p: string, signal?: AbortSignal) {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              next: async (): Promise<IteratorResult<unknown>> => {
+                for (;;) {
+                  if (signal?.aborted) return { done: true, value: undefined }
+                  const frame = feed.shift()
+                  if (frame !== undefined) return { value: frame, done: false }
+                  await new Promise<void>(resolve => { wake = resolve })
+                }
+              },
+            }
+          },
+        }
+      },
+    }
+
+    // Reuse mountPanel's ctx wiring by mounting with a custom remote.
+    const mounted = await mountPanel(remote as never)
+    const { host, t, flush, click, cleanup, act, setSession } = mounted
+    await openDoc(host, t, flush, click)
+    expect(host.textContent).toContain('他缓缓站起身。')
+
+    // The agent (or an external editor) saves the file; the watcher nudges,
+    // the store debounces 300ms and silently reloads.
+    setSession({ running: true, pendingSubmissions: [{ requestId: 'r1', text: `【${t('prompt.tag')} · x`, time: Date.now(), placement: 'chat', attachments: [] }] })
+    feed.push({ kind: 'change', change: { absolutePath: '/w/novel/ch01.md', version: 'v2' } })
+    wake?.()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 420)) })
+    await flush(2)
+
+    // Fresh content is rendered; the edited block is flagged for flashing.
+    expect(host.textContent).toContain('他缓缓站起身，望向窗外。')
+    expect(host.querySelector('p[data-je-s="3"][data-je-changed]')).toBeTruthy()
+    // Toast with the jump affordance, and the running status surfaced.
+    expect(host.querySelector('.je-toast')?.textContent).toContain(t('status.updated'))
+    expect(host.querySelector('.je-toast')?.textContent).toContain(t('status.viewChanges'))
+    expect(host.textContent).toContain(t('status.running'))
+    expect(host.querySelector('.je-dot-run')).toBeTruthy()
+    expect(host.querySelector('.je-queued')?.textContent).toBe('⏳1')
+
+    await cleanup()
   })
 })
