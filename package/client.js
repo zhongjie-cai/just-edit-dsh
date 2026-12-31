@@ -1104,11 +1104,9 @@ function ReviewPanel(props) {
   const store = storeRef.current;
   (0, import_react2.useEffect)(() => () => storeRef.current?.dispose(), [sessionId]);
   const st = (0, import_react2.useSyncExternalStore)(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const snap = useSession !== void 0 ? useSession() : void 0;
-  const running = snap?.running === true;
-  const queuedCount = (snap?.pendingSubmissions ?? []).filter(
-    (p) => typeof p.text === "string" && p.text.startsWith(`\u3010${t("prompt.tag")}`)
-  ).length;
+  const selector = typeof useSession === "function";
+  const running = selector ? useSession((s) => s?.running === true) : false;
+  const queuedCount = selector ? useSession((s) => (s?.pendingSubmissions ?? []).filter((p) => typeof p.text === "string" && p.text.startsWith(`\u3010${t("prompt.tag")}`)).length) : 0;
   const imgCache = (0, import_react2.useRef)(/* @__PURE__ */ new Map());
   const imgPending = (0, import_react2.useRef)(/* @__PURE__ */ new Set());
   const [imgTick, setImgTick] = (0, import_react2.useState)(0);

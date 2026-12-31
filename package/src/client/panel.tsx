@@ -43,7 +43,7 @@ const MAX_QUOTE_CHARS = 8000
  * @returns the review panel.
  */
 export function ReviewPanel(props: any): React.ReactNode {
-  const { sessionId, t, useSession, deps } = props as { sessionId: unknown; t: (k: string) => string; useSession?: () => any; deps: PanelDeps }
+  const { sessionId, t, useSession, deps } = props as { sessionId: unknown; t: (k: string) => string; useSession?: (selector: (snapshot: any) => any) => any; deps: PanelDeps }
 
   // Store lives in a ref: created once per session, disposed on unmount
   // (not inside useMemo, so a discarded render cannot spawn orphan IO).
@@ -59,11 +59,17 @@ export function ReviewPanel(props: any): React.ReactNode {
   useEffect(() => () => storeRef.current?.dispose(), [sessionId])
   const st: PanelState = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 
-  const snap = useSession !== undefined ? useSession() : undefined
-  const running: boolean = snap?.running === true
-  const queuedCount: number = (snap?.pendingSubmissions ?? []).filter(
-    (p: { text?: string }) => typeof p.text === 'string' && p.text.startsWith(`【${t('prompt.tag')}`),
-  ).length
+  // `useSession` is the host's snapshot-selector hook: the selector argument is
+  // mandatory (the renderer memoizes via useSyncExternalStoreWithSelector).
+  // Selecting primitives keeps re-renders minimal.
+  const selector = typeof useSession === 'function'
+  const running: boolean = selector
+    ? useSession((s: { running?: boolean } | undefined) => s?.running === true)
+    : false
+  const queuedCount: number = selector
+    ? useSession((s: { pendingSubmissions?: { text?: string }[] } | undefined) =>
+        (s?.pendingSubmissions ?? []).filter(p => typeof p.text === 'string' && p.text.startsWith(`【${t('prompt.tag')}`)).length)
+    : 0
 
   // Local image previews: bytes via readBytes → object URLs, cached while the
   // document is open and revoked on switch/unmount. Remote URLs stay as text.

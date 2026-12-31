@@ -87,7 +87,9 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   document.body.appendChild(host)
   const root = createRoot(host)
   let sessionSnap: unknown = { running: false, pendingSubmissions: [] }
-  const useSession = () => sessionSnap
+  // Mirror the host contract: selector argument is mandatory (the real one
+  // throws "selector is not a function" when called argument-less).
+  const useSession = (sel: (s: unknown) => unknown): unknown => sel(sessionSnap)
   const setSession = (s: unknown): void => { sessionSnap = s }
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
 
