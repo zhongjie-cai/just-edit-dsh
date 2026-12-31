@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
+import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
+import { buildReviewMessage } from '../package/src/client/prompt.ts'
+import { countLines, isManuscriptPath, walkManuscripts } from '../package/src/client/fs.ts'
+import type { FilesRemote } from '../package/src/client/fs.ts'
+
+describe('block parser', () => {
+  it('parses headings and paragraphs with line ranges', () => {
+    const blocks = parseMarkdown(['# 标题', '', '第一段第一行', '第一段第二行', '', '## 第二节'])
+    expect(blocks.map(b => b.kind)).toEqual(['heading', 'paragraph', 'heading'])
+    expect(blocks[0]).toMatchObject({ level: 1, text: '标题', start: 1, end: 1 })
+    expect(blocks[1]).toMatchObject({ start: 3, end: 4, lines: ['第一段第一行', '第一段第二行'] })
+  })
+
+  it('fenced code keeps content verbatim and closes on same-length fence', () => {
+    const blocks = parseMarkdown(['```ts', 'const a = 1 // ```', '```', 'after'])
+    expect(blocks[0]).toMatchObject({ kind: 'code', lang: 'ts', lines: ['const a = 1 // ```'], start: 1, end: 3 })
+    expect(blocks[1]).toMatchObject({ kind: 'paragraph', lines: ['after'], start: 4 })
+  })
+
+  it('thematic break is hr, not a paragraph', () => {
+    const blocks = parseMarkdown(['text', '---', 'more'])
+    expect(blocks.map(b => b.kind)).toEqual(['paragraph', 'hr', 'paragraph'])
+  })
+
+  it('blockquote strips marks and recurses', () => {
+    const blocks = parseMarkdown(['> ## quote heading', '> quoted body'])
+    expect(blocks[0]).toMatchObject({ kind: 'quote', start: 1, end: 2 })
+    const children = (blocks[0] as { children: { kind: string }[] }).children
+    expect(children.map(c => c.kind)).toEqual(['heading', 'paragraph'])
+  })
+
+  it('lists: unordered, ordered, nested, task items', () => {
+    const blocks = parseMarkdown(['- one', '- [x] two', '  - nested', '1. first', '2. second'])
+    expect(blocks[0]).toMatchObject({ kind: 'list', ordered: false })
+    const items = (blocks[0] as { items: { checkbox?: string; content: unknown[] }[] }).items
+    expect(items[1].checkbox).toBe('on')
+    expect(((items[1].content as { kind: string }[]) ?? []).length).toBeGreaterThan(0)
+    expect(blocks[1]).toMatchObject({ kind: 'list', ordered: true, items: [
+      { content: [{ kind: 'paragraph', lines: ['first'] }] },
+      { content: [{ kind: 'paragraph', lines: ['second'] }] },
+    ] })
+  })
+
+  it('tables: header, alignment, cells', () => {
+    const blocks = parseMarkdown(['| a | b |', '|:---|---:|', '| 1 | 2 |', '| 3 |'])
+    const t = blocks[0] as { kind: string; header: string[]; aligns: string[]; rows: string[][]; end: number }
+    expect(t.kind).toBe('table')
+    expect(t.header).toEqual(['a', 'b'])
+    expect(t.aligns).toEqual(['left', 'right'])
+    expect(t.rows).toEqual([['1', '2'], ['3', '']])
+    expect(t.end).toBe(4)
+  })
+
+  it('escaped html stays text (no html blocks)', () => {
+    const blocks = parseMarkdown(['<div>raw</div>'])
+    expect(blocks[0]).toMatchObject({ kind: 'paragraph', lines: ['<div>raw</div>'] })
+  })
+})
+
+describe('inline parser', () => {
+  it('code spans protect emphasis inside', () => {
+    const nodes = parseInline('use `a *not em* b` here')
+    expect(nodes).toContainEqual({ kind: 'code', text: 'a *not em* b' })
+  })
+
+  it('links and images', () => {
+    const nodes = parseInline('[text](ch02.md) and ![fig](images/a.png)')
+    expect(nodes[0]).toMatchObject({ kind: 'link', url: 'ch02.md' })
+    expect(nodes.find(n => n.kind === 'image')).toMatchObject({ kind: 'image', alt: 'fig', url: 'images/a.png' })
+  })
+
+  it('strong/em/del nesting', () => {
+    const nodes = parseInline('**bold with *em* inside** and ~~gone~~')
+    expect(nodes[0]).toMatchObject({ kind: 'strong' })
+    expect(nodes.find(n => n.kind === 'del')).toBeDefined()
+  })
+
+  it('backslash escapes suppress tokens', () => {
+    const nodes = parseInline('a \\* literal \\* b')
+    const text = nodes.filter(n => n.kind === 'text').map(n => (n as { text: string }).text).join('')
+    expect(text).toBe('a * literal * b')
+  })
+
+  it('url classification', () => {
+    expect(classifyUrl('https://x.com')).toBe('external')
+    expect(classifyUrl('ch02.md')).toBe('internal')
+    expect(classifyUrl('#sec')).toBe('anchor')
+  })
+})
+
+describe('review message', () => {
+  it('contains tag, path, lines, selection, description, constraint', () => {
+    const action = { id: 'modify' as const, labelKey: 'action.modify' }
+    const text = buildReviewMessage({
+      action,
+      actionLabel: '修改',
+      path: 'novel/ch01.md',
+      startLine: 12,
+      endLine: 15,
+      selection: '他缓缓站起身。',
+      description: '让节奏更紧凑',
+      copy: {
+        tag: '稿件审阅', file: '文件', lines: '约第',
+        instruction: '请对下面选中的原文执行「修改」：',
+        quoteStart: '<<<选中原文开始', quoteEnd: '选中原文结束>>>',
+        descriptionLabel: '补充描述', emptyDescription: '（无补充描述）',
+        constraints: { modify: 'C-M', adjust: 'C-A', delete: 'C-D' },
+      },
+    })
+    expect(text).toContain('【稿件审阅 · 修改】文件：novel/ch01.md（约第 12–15）')
+    expect(text).toContain('他缓缓站起身。')
+    expect(text).toContain('补充描述：让节奏更紧凑')
+    expect(text).toContain('C-M')
+  })
+
+  it('empty description falls back', () => {
+    const action = { id: 'delete' as const, labelKey: 'action.delete' }
+    const text = buildReviewMessage({
+      action, actionLabel: '删除', path: 'a.md', selection: 'x', description: '  ',
+      copy: {
+        tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
+        descriptionLabel: 'D', emptyDescription: '（空）',
+        constraints: { modify: 'C-M', adjust: 'C-A', delete: 'C-D' },
+      },
+    })
+    expect(text).toContain('D：（空）')
+    expect(text).toContain('C-D')
+  })
+})
+
+describe('workspace walk', () => {
+  const makeRemote = (tree: Record<string, { name: string; type: 'file' | 'directory' }[]>): FilesRemote => ({
+    async list(_s, path) {
+      const entries = tree[path]
+      if (entries === undefined) return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      return { ok: true, value: { path, entries, truncated: false } }
+    },
+    async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
+    async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+    changes() { throw new Error('unused') },
+  })
+
+  it('walks recursively, skipping dot entries and non-manuscripts', async () => {
+    const remote = makeRemote({
+      '': [{ name: 'novel', type: 'directory' }, { name: '.just-edit', type: 'directory' }, { name: 'README.md', type: 'file' }, { name: 'main.go', type: 'file' }],
+      'novel': [{ name: 'ch01.md', type: 'file' }, { name: 'draft.markdown', type: 'file' }, { name: 'sub', type: 'directory' }, { name: '.hidden.md', type: 'file' }],
+      'novel/sub': [{ name: 'notes.MD', type: 'file' }],
+    })
+    const listing = await walkManuscripts(remote, 's', new AbortController().signal)
+    expect(listing.files.map(f => f.path)).toEqual(['README.md', 'novel/ch01.md', 'novel/draft.markdown', 'novel/sub/notes.MD'])
+    expect(listing.truncated).toBe(false)
+  })
+
+  it('extension test is case-insensitive', () => {
+    expect(isManuscriptPath('a/b.MARKDOWN')).toBe(true)
+    expect(isManuscriptPath('a/b.txt')).toBe(false)
+    expect(isManuscriptPath('noext')).toBe(false)
+  })
+
+  it('counts lines like the wire contract', () => {
+    expect(countLines('')).toBe(0)
+    expect(countLines('a')).toBe(1)
+    expect(countLines('a\nb')).toBe(2)
+  })
+})

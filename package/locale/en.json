@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Manuscript review (just-edit)",
+    "description": "A right-sidebar review panel for Markdown manuscripts in the session working directory: list and render documents, select text and ask the agent to modify, adjust, or delete it, and follow live file changes and agent status in real time. All logic runs in the browser module over standard Remote contracts, so DSH-compatible Go hosts (dsh-go) can load it unchanged.",
+    "detail": "docs/DETAIL.md"
+  }
+}

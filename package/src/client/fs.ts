@@ -1,0 +1,183 @@
+/**
+ * Workspace file access over the `workspaceFiles` Remote namespace.
+ * All calls return the RemoteResult union ({ ok, value } | { ok, error }); this
+ * module never throws across the wire boundary and normalizes paths to
+ * `/`-joined workspace-relative strings.
+ */
+
+/** One manuscript entry: workspace-relative path plus listing metadata. */
+export interface ManuscriptEntry {
+  /** Workspace-relative `/`-joined path, e.g. `novel/ch01.md`. */
+  path: string
+  /** Byte size when the backend reported one. */
+  size?: number
+}
+
+/** Outcome of one recursive manuscript walk. */
+export interface Listing {
+  files: ManuscriptEntry[]
+  /** True when a backend entry cap or this module's own caps dropped files. */
+  truncated: boolean
+  /** Directories that failed to list; the walk continues past them. */
+  errors: string[]
+}
+
+/** One fully accumulated document text. */
+export interface DocumentText {
+  /** Resolved absolute path in the execution world (for watch and re-read). */
+  absolutePath: string
+  /** Opaque freshness token of the last page read. */
+  version: string
+  /** Complete text with LF line endings (per the wire contract). */
+  text: string
+  /** Line count of the held text. */
+  lines: number
+  /** True when the host cut the read short (byte cap); the text is partial. */
+  truncated: boolean
+}
+
+/** Extensions treated as manuscripts. Mirrors just-edit minus `.txt` (see REQUIREMENTS Q5). */
+export const MANUSCRIPT_EXTENSIONS = ['md', 'markdown']
+
+export const MAX_WALK_DEPTH = 12
+export const MAX_WALK_FILES = 2000
+
+/** Remote face narrowed to what this module uses (generated client shape). */
+export interface FilesRemote {
+  list(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ path: string; entries: readonly { name: string; type: 'file' | 'directory' | 'other'; size?: number }[]; truncated: boolean }>>
+  read(sessionId: unknown, path: string, range: { offset?: number; limit?: number }, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; offset: number; text: string; lines: number; eof: boolean; bytes?: number }>>
+  stat(sessionId: unknown, path: string, signal?: AbortSignal): Promise<RemoteResult<{ absolutePath: string; version: string; bytes?: number }>>
+  changes(sessionId: unknown, path: string, signal?: AbortSignal): AsyncIterable<{ kind: 'ready' } | { kind: 'change'; change: { absolutePath: string; version?: string; absent?: true } }>
+}
+
+/** The Remote wire result union used by every generated call. */
+export type RemoteResult<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string; details?: unknown } }
+
+/** True when the name starts with a dot (skip rule shared by files and directories). */
+export function isHiddenName(name: string): boolean {
+  return name.startsWith('.')
+}
+
+/** Whether a workspace path names a manuscript by extension (case-insensitive). */
+export function isManuscriptPath(path: string, extensions: readonly string[] = MANUSCRIPT_EXTENSIONS): boolean {
+  const dot = path.lastIndexOf('.')
+  if (dot < 0) return false
+  return extensions.includes(path.slice(dot + 1).toLowerCase())
+}
+
+/**
+ * Walk the session workspace from the root and collect manuscripts.
+ * Skips dot-directories and dot-files, caps depth and file count, and keeps
+ * going past directories it cannot list.
+ * @param remote - the workspaceFiles remote face.
+ * @param sessionId - the scoped session identity.
+ * @param signal - cancellation for the whole walk.
+ * @returns sorted files plus truncation and error notes.
+ */
+export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, signal: AbortSignal): Promise<Listing> {
+  const files: ManuscriptEntry[] = []
+  const errors: string[] = []
+  let truncated = false
+  // Queue of (dir, depth). Root is the empty workspace path.
+  const queue: { dir: string; depth: number }[] = [{ dir: '', depth: 0 }]
+  while (queue.length > 0) {
+    if (signal.aborted) break
+    const { dir, depth } = queue.shift() as { dir: string; depth: number }
+    const result = await remote.list(sessionId, dir, signal)
+    if (!result.ok) {
+      // A missing root or an unreadable directory is noted, not fatal.
+      if (result.error.code !== 'workspace-file/not-found') errors.push(dir || '/')
+      continue
+    }
+    if (result.value.truncated) truncated = true
+    for (const entry of result.value.entries) {
+      if (isHiddenName(entry.name)) continue
+      const child = dir === '' ? entry.name : `${dir}/${entry.name}`
+      if (entry.type === 'directory') {
+        if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 })
+        else truncated = true
+      } else if (entry.type === 'file' && isManuscriptPath(child)) {
+        if (files.length >= MAX_WALK_FILES) { truncated = true; continue }
+        files.push({ path: child, size: entry.size })
+      }
+    }
+  }
+  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  return { files, truncated, errors }
+}
+
+/** Page size for accumulation; the host caps each page at its configured maxLines. */
+const READ_PAGE_LIMIT = 2000
+
+/**
+ * Read one whole (capped) text file by paging `read` from line 1.
+ * @param remote - the workspaceFiles remote face.
+ * @param sessionId - the scoped session identity.
+ * @param path - workspace-relative or absolute file path.
+ * @param signal - cancellation.
+ * @param afterVersion - skip the reload when this matches the fresh version.
+ * @returns the accumulated text, or the first wire error.
+ */
+export async function readDocument(
+  remote: FilesRemote,
+  sessionId: unknown,
+  path: string,
+  signal: AbortSignal,
+  afterVersion?: string,
+): Promise<RemoteResult<DocumentText>> {
+  const first = await remote.read(sessionId, path, { offset: 1, limit: READ_PAGE_LIMIT }, signal)
+  if (!first.ok) return first
+  if (afterVersion !== undefined && first.value.version === afterVersion) {
+    // Unchanged; still report the shape so callers can refresh metadata.
+    return { ok: true, value: { absolutePath: first.value.absolutePath, version: first.value.version, text: first.value.text, lines: first.value.lines, truncated: !first.value.eof } }
+  }
+  let text = first.value.text
+  let next = first.value.offset + first.value.lines
+  let last = first.value
+  while (!last.eof && !signal.aborted) {
+    const page = await remote.read(sessionId, path, { offset: next, limit: READ_PAGE_LIMIT }, signal)
+    if (!page.ok) {
+      // Byte-cap mid-file: return what we hold, marked truncated.
+      if (page.error.code === 'workspace-file/too-large') {
+        return { ok: true, value: { absolutePath: last.absolutePath, version: last.version, text, lines: countLines(text), truncated: true } }
+      }
+      return page
+    }
+    if (page.value.lines === 0) break
+    text += `\n${page.value.text}`
+    last = page.value
+    next = page.value.offset + page.value.lines
+  }
+  return { ok: true, value: { absolutePath: last.absolutePath, version: last.version, text, lines: countLines(text), truncated: !last.eof } }
+}
+
+/** Line count of LF-joined text (empty text is zero lines). */
+export function countLines(text: string): number {
+  if (text.length === 0) return 0
+  let n = 1
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++
+  return n
+}
+
+/**
+ * Watch one file through the `changes` stream and invoke the sink per frame.
+ * Resolves when the stream ends; rejects only on caller abort or stream error.
+ * @param remote - the workspaceFiles remote face.
+ * @param sessionId - the scoped session identity.
+ * @param path - workspace-relative or absolute path of the watched file.
+ * @param signal - cancellation that also ends the stream.
+ * @param onChange - sink for change frames (absent and version-carrying).
+ */
+export async function watchFile(
+  remote: FilesRemote,
+  sessionId: unknown,
+  path: string,
+  signal: AbortSignal,
+  onChange: (change: { absolutePath: string; version?: string; absent?: true }) => void,
+): Promise<void> {
+  const stream = remote.changes(sessionId, path, signal)
+  for await (const frame of stream) {
+    if (signal.aborted) return
+    if (frame.kind === 'change') onChange(frame.change)
+  }
+}

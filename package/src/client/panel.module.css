@@ -1,0 +1,431 @@
+/* just-edit review panel styles. Classes are prefixed `je-` and colors come only
+   from host theme tokens, so light/dark and renames degrade without breaking. */
+
+.je-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  color: var(--dsw-alias-text-color, inherit);
+  font-size: 13px;
+}
+
+/* ---- status bar ---- */
+.je-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));
+  flex: none;
+}
+
+.je-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-text-color-tertiary, #9aa4b2);
+}
+
+.je-dot-run {
+  background: var(--dsw-alias-success-color, #2ea043);
+  animation: je-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes je-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.je-status {
+  opacity: 0.8;
+}
+
+.je-queued {
+  opacity: 0.85;
+}
+
+.je-spacer {
+  flex: 1;
+}
+
+.je-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.je-btn:hover {
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));
+}
+
+/* ---- list ---- */
+.je-listbox {
+  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));
+  max-height: 40%;
+  overflow: auto;
+  flex: none;
+}
+
+.je-listbox-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, transparent));
+}
+
+.je-files {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 6px;
+}
+
+.je-file {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.je-file:hover {
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));
+}
+
+.je-file-on {
+  background: var(--dsw-alias-selection-bg-color, rgba(36, 123, 191, 0.2));
+}
+
+.je-file-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.je-file-size {
+  opacity: 0.55;
+  flex: none;
+}
+
+/* ---- breadcrumb ---- */
+.je-crumb {
+  display: flex;
+  gap: 10px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.2));
+  flex: none;
+}
+
+.je-crumb-path {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.je-crumb-meta {
+  opacity: 0.6;
+  flex: none;
+}
+
+/* ---- document ---- */
+.je-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px 40px;
+}
+
+.je-msg {
+  padding: 18px 6px;
+  opacity: 0.75;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.je-note {
+  opacity: 0.6;
+  font-size: 12px;
+}
+
+.je-doc {
+  max-width: 68ch;
+  margin: 0 auto;
+  line-height: 1.75;
+}
+
+.je-h {
+  line-height: 1.4;
+  margin: 1.1em 0 0.5em;
+}
+
+.je-h1 { font-size: 1.5em; }
+.je-h2 { font-size: 1.3em; }
+.je-h3 { font-size: 1.15em; }
+.je-h4, .je-h5, .je-h6 { font-size: 1.02em; }
+
+.je-p {
+  margin: 0.55em 0;
+  text-indent: 1.5em;
+}
+
+.je-doc .je-h + .je-p,
+.je-doc .je-list + .je-p,
+.je-doc .je-quote + .je-p {
+  text-indent: 0;
+}
+
+.je-list {
+  margin: 0.5em 0;
+  padding-inline-start: 1.8em;
+}
+
+.je-li {
+  margin: 0.2em 0;
+}
+
+.je-check {
+  margin-right: 6px;
+}
+
+.je-quote {
+  margin: 0.7em 0;
+  padding: 0.2em 0.9em;
+  border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));
+  opacity: 0.9;
+}
+
+.je-pre {
+  margin: 0.7em 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.je-code {
+  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);
+  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));
+  border-radius: 3px;
+  padding: 0 3px;
+  font-size: 0.95em;
+}
+
+.je-table {
+  border-collapse: collapse;
+  margin: 0.7em 0;
+  font-size: 12.5px;
+}
+
+.je-table th,
+.je-table td {
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));
+  padding: 4px 8px;
+}
+
+.je-hr {
+  border: none;
+  border-top: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));
+  margin: 1.2em 0;
+}
+
+.je-a {
+  color: var(--dsw-alias-link-color, #247bbf);
+  text-decoration: none;
+}
+
+.je-a:hover {
+  text-decoration: underline;
+}
+
+.je-ref {
+  color: var(--dsw-alias-link-color, #247bbf);
+  border-bottom: 1px dashed currentColor;
+}
+
+.je-img {
+  max-width: 100%;
+}
+
+.je-img-missing {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.je-fm {
+  margin: 0.4em 0 1em;
+  opacity: 0.75;
+}
+
+.je-fm pre {
+  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.1));
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow: auto;
+}
+
+/* changed-block flash */
+.je-doc [data-je-changed] {
+  animation: je-flash 2.4s ease-out 1;
+  border-radius: 4px;
+}
+
+@keyframes je-flash {
+  0% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.4)); }
+  70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }
+  100% { background: transparent; }
+}
+
+/* ---- toast ---- */
+.je-toast {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--dsw-alias-panel-bg-color, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));
+  font-size: 12px;
+}
+
+/* ---- selection action bar ---- */
+.je-selbar {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--dsw-alias-panel-bg-color, rgba(40, 44, 52, 0.95));
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+
+.je-selbtn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.je-selbtn:hover {
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.2));
+}
+
+/* ---- dialog ---- */
+.je-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+
+.je-dialog {
+  width: min(440px, calc(100% - 24px));
+  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, #262a33));
+  color: var(--dsw-alias-text-color, inherit);
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.je-dialog-head {
+  font-weight: 600;
+}
+
+.je-dialog-meta {
+  opacity: 0.65;
+  font-size: 12px;
+}
+
+.je-quote {
+  max-height: 140px;
+  overflow: auto;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  border: none;
+  opacity: 1;
+  margin: 0;
+}
+
+.je-input {
+  font: inherit;
+  color: inherit;
+  background: var(--dsw-alias-bg-color, rgba(128, 128, 128, 0.08));
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.je-error {
+  color: var(--dsw-alias-error-color, #e5534b);
+  font-size: 12px;
+}
+
+.je-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.je-hint {
+  flex: 1;
+  opacity: 0.55;
+  font-size: 12px;
+}
+
+.je-btn2 {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.je-btn2-primary {
+  background: var(--dsw-alias-primary-bg-color, #247bbf);
+  border-color: transparent;
+  color: var(--dsw-alias-on-primary-color, #fff);
+}
+
+.je-btn2:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

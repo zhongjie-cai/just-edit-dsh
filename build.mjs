@@ -1,0 +1,59 @@
+/**
+ * Build the browser client module: `src/client/index.ts` → `package/client.js`.
+ *
+ * Output is one file in the DSH web module-loader format:
+ *   window.__ModuleLoader__.load({ id, factory(require) { … return { inject, apply } } })
+ * `react` is resolved from the host's browser module table; everything else is bundled.
+ * CSS is imported as a plain string (`.css` → default export) and injected by components
+ * as scoped <style> elements, so the artifact stays a single JS file.
+ *
+ * Usage: node build.mjs [--watch]
+ */
+import { build } from 'esbuild'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.dirname(fileURLToPath(import.meta.url))
+const pkgDir = path.join(root, 'package')
+const moduleId = '@local/just-edit-review'
+
+/** Import `*.css` as a JS module with the stylesheet text as default export. */
+const cssTextPlugin = {
+  name: 'css-text',
+  setup(b) {
+    b.onResolve({ filter: /\.css$/ }, args => ({ path: path.resolve(args.resolveDir, args.path), namespace: 'css-text' }))
+    b.onLoad({ filter: /.*/, namespace: 'css-text' }, async args => ({
+      contents: `export default ${JSON.stringify(await import('node:fs/promises').then(fs => fs.readFile(args.path, 'utf8')))}`,
+      loader: 'js',
+    }))
+  },
+}
+
+const banner = `window.__ModuleLoader__.load({\n  id: ${JSON.stringify(moduleId)},\n  factory(require) {\n    const module = { exports: {} }; const exports = module.exports;\n`
+const footer = `\n    return module.exports;\n  },\n});\n`
+
+const options = {
+  entryPoints: [path.join(pkgDir, 'src/client/index.ts')],
+  outfile: path.join(pkgDir, 'client.js'),
+  bundle: true,
+  format: 'cjs',
+  target: 'es2022',
+  platform: 'browser',
+  jsx: 'transform',
+  banner: { js: banner },
+  footer: { js: footer },
+  external: ['react'],
+  legalComments: 'none',
+  sourcemap: false,
+  minify: false,
+  plugins: [cssTextPlugin],
+}
+
+if (process.argv.includes('--watch')) {
+  const ctx = await import('esbuild').then(m => m.context(options))
+  await ctx.watch()
+  console.log('[just-edit-dsh] watching src/client → package/client.js')
+} else {
+  await build(options)
+  console.log('[just-edit-dsh] built package/client.js')
+}

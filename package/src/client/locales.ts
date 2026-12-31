@@ -1,0 +1,106 @@
+/** UI copy namespaces and dictionaries. Keys are flat `a.b` strings; zh is the product language, en the fallback. */
+export const NS = 'justEditReview'
+
+export const zh: Record<string, string> = {
+  'tab.title': '稿件审阅',
+  'guide.title': '稿件审阅',
+  'guide.description': '浏览并审阅工作目录下的 Markdown 稿件',
+
+  'status.idle': '空闲',
+  'status.running': '运行中',
+  'status.updated': '已更新',
+  'status.queued': '本面板排队中的请求',
+
+  'list.title': '稿件列表',
+  'list.loading': '正在列举稿件…',
+  'list.empty': '工作目录下没有找到 Markdown 稿件。',
+  'list.error': '列举失败。',
+  'list.retry': '重试',
+  'list.truncated': '列表已被截断',
+  'list.close': '关闭列表',
+
+  'doc.notSelected': '从列表选择一篇稿件开始审阅。',
+  'doc.loading': '正在读取…',
+  'doc.missing': '稿件已不存在（可能被删除或移动）。',
+  'doc.truncated': '文件过大，内容未完整加载。',
+  'doc.reload': '重新读取',
+  'doc.lines': '行',
+  'doc.frontmatter': '元数据（frontmatter）',
+
+  'action.modify': '修改',
+  'action.adjust': '调整',
+  'action.delete': '删除',
+
+  'dialog.title': '对选中内容执行「{action}」',
+  'dialog.descriptionPlaceholder': '详细描述（可留空，留空则按该动作的通常含义处理）',
+  'dialog.send': '发送',
+  'dialog.sending': '发送中…',
+  'dialog.cancel': '取消',
+  'dialog.hint': 'Ctrl+Enter 发送',
+  'dialog.failed': '发送失败，请重试。',
+  'dialog.unavailable': '当前会话不可用（可能尚未打开或已关闭）。',
+
+  'prompt.tag': '稿件审阅',
+  'prompt.file': '文件',
+  'prompt.lines': '约第',
+  'prompt.instruction': '请对下面选中的原文执行「{action}」：',
+  'prompt.quoteStart': '<<<选中原文开始',
+  'prompt.quoteEnd': '选中原文结束>>>',
+  'prompt.descriptionLabel': '补充描述',
+  'prompt.emptyDescription': '（无补充描述，按该动作的通常含义处理）',
+  'prompt.constraint.modify': '要求：只改动该处及保持上下文通顺所需的最小范围，不改文件其余部分；完成后用一句话说明改动。',
+  'prompt.constraint.adjust': '要求：只做语气、结构或衔接上的微调，不改变事实内容，也不动其余部分；完成后用一句话说明改动。',
+  'prompt.constraint.delete': '要求：删除该段；如需上下文衔接可合并相邻句子，除此之外不改其余部分；完成后用一句话说明改动。',
+}
+
+export const en: Record<string, string> = {
+  'tab.title': 'Manuscript review',
+  'guide.title': 'Manuscript review',
+  'guide.description': 'Browse and review Markdown manuscripts in the working directory',
+
+  'status.idle': 'Idle',
+  'status.running': 'Running',
+  'status.updated': 'Updated',
+  'status.queued': 'Requests from this panel still queued',
+
+  'list.title': 'Manuscripts',
+  'list.loading': 'Listing manuscripts…',
+  'list.empty': 'No Markdown manuscripts in the working directory.',
+  'list.error': 'Failed to list manuscripts.',
+  'list.retry': 'Retry',
+  'list.truncated': 'list truncated',
+  'list.close': 'Close list',
+
+  'doc.notSelected': 'Pick a manuscript from the list to start reviewing.',
+  'doc.loading': 'Loading…',
+  'doc.missing': 'The manuscript no longer exists (deleted or moved).',
+  'doc.truncated': 'File too large: content not fully loaded.',
+  'doc.reload': 'Reload',
+  'doc.lines': 'lines',
+  'doc.frontmatter': 'Frontmatter',
+
+  'action.modify': 'Modify',
+  'action.adjust': 'Adjust',
+  'action.delete': 'Delete',
+
+  'dialog.title': '{action} the selected text',
+  'dialog.descriptionPlaceholder': 'Detailed description (optional; empty means the action’s usual meaning)',
+  'dialog.send': 'Send',
+  'dialog.sending': 'Sending…',
+  'dialog.cancel': 'Cancel',
+  'dialog.hint': 'Ctrl+Enter to send',
+  'dialog.failed': 'Failed to send, please retry.',
+  'dialog.unavailable': 'The current session is unavailable (not open or closed).',
+
+  'prompt.tag': 'Manuscript review',
+  'prompt.file': 'File',
+  'prompt.lines': 'around lines',
+  'prompt.instruction': 'Please {action} the selected text below:',
+  'prompt.quoteStart': '<<<selection start',
+  'prompt.quoteEnd': 'selection end>>>',
+  'prompt.descriptionLabel': 'Additional description',
+  'prompt.emptyDescription': '(no extra description; apply the usual meaning of the action)',
+  'prompt.constraint.modify': 'Constraints: change only this spot and the minimal context needed for coherence; leave the rest of the file untouched; summarize the change in one sentence when done.',
+  'prompt.constraint.adjust': 'Constraints: adjust tone, structure, or flow only; keep the facts; leave the rest untouched; summarize the change in one sentence when done.',
+  'prompt.constraint.delete': 'Constraints: delete this passage, merging adjacent sentences only if needed for flow; leave the rest untouched; summarize the change in one sentence when done.',
+}

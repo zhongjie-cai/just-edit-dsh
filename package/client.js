@@ -1,0 +1,1191 @@
+window.__ModuleLoader__.load({
+  id: "@local/just-edit-review",
+  factory(require) {
+    const module = { exports: {} }; const exports = module.exports;
+
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// package/src/client/index.ts
+var index_exports = {};
+__export(index_exports, {
+  REVIEW_ID: () => REVIEW_ID,
+  REVIEW_KIND: () => REVIEW_KIND,
+  apply: () => apply,
+  inject: () => inject
+});
+module.exports = __toCommonJS(index_exports);
+
+// package/src/client/locales.ts
+var NS = "justEditReview";
+var zh = {
+  "tab.title": "\u7A3F\u4EF6\u5BA1\u9605",
+  "guide.title": "\u7A3F\u4EF6\u5BA1\u9605",
+  "guide.description": "\u6D4F\u89C8\u5E76\u5BA1\u9605\u5DE5\u4F5C\u76EE\u5F55\u4E0B\u7684 Markdown \u7A3F\u4EF6",
+  "status.idle": "\u7A7A\u95F2",
+  "status.running": "\u8FD0\u884C\u4E2D",
+  "status.updated": "\u5DF2\u66F4\u65B0",
+  "status.queued": "\u672C\u9762\u677F\u6392\u961F\u4E2D\u7684\u8BF7\u6C42",
+  "list.title": "\u7A3F\u4EF6\u5217\u8868",
+  "list.loading": "\u6B63\u5728\u5217\u4E3E\u7A3F\u4EF6\u2026",
+  "list.empty": "\u5DE5\u4F5C\u76EE\u5F55\u4E0B\u6CA1\u6709\u627E\u5230 Markdown \u7A3F\u4EF6\u3002",
+  "list.error": "\u5217\u4E3E\u5931\u8D25\u3002",
+  "list.retry": "\u91CD\u8BD5",
+  "list.truncated": "\u5217\u8868\u5DF2\u88AB\u622A\u65AD",
+  "list.close": "\u5173\u95ED\u5217\u8868",
+  "doc.notSelected": "\u4ECE\u5217\u8868\u9009\u62E9\u4E00\u7BC7\u7A3F\u4EF6\u5F00\u59CB\u5BA1\u9605\u3002",
+  "doc.loading": "\u6B63\u5728\u8BFB\u53D6\u2026",
+  "doc.missing": "\u7A3F\u4EF6\u5DF2\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u88AB\u5220\u9664\u6216\u79FB\u52A8\uFF09\u3002",
+  "doc.truncated": "\u6587\u4EF6\u8FC7\u5927\uFF0C\u5185\u5BB9\u672A\u5B8C\u6574\u52A0\u8F7D\u3002",
+  "doc.reload": "\u91CD\u65B0\u8BFB\u53D6",
+  "doc.lines": "\u884C",
+  "doc.frontmatter": "\u5143\u6570\u636E\uFF08frontmatter\uFF09",
+  "action.modify": "\u4FEE\u6539",
+  "action.adjust": "\u8C03\u6574",
+  "action.delete": "\u5220\u9664",
+  "dialog.title": "\u5BF9\u9009\u4E2D\u5185\u5BB9\u6267\u884C\u300C{action}\u300D",
+  "dialog.descriptionPlaceholder": "\u8BE6\u7EC6\u63CF\u8FF0\uFF08\u53EF\u7559\u7A7A\uFF0C\u7559\u7A7A\u5219\u6309\u8BE5\u52A8\u4F5C\u7684\u901A\u5E38\u542B\u4E49\u5904\u7406\uFF09",
+  "dialog.send": "\u53D1\u9001",
+  "dialog.sending": "\u53D1\u9001\u4E2D\u2026",
+  "dialog.cancel": "\u53D6\u6D88",
+  "dialog.hint": "Ctrl+Enter \u53D1\u9001",
+  "dialog.failed": "\u53D1\u9001\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+  "dialog.unavailable": "\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528\uFF08\u53EF\u80FD\u5C1A\u672A\u6253\u5F00\u6216\u5DF2\u5173\u95ED\uFF09\u3002",
+  "prompt.tag": "\u7A3F\u4EF6\u5BA1\u9605",
+  "prompt.file": "\u6587\u4EF6",
+  "prompt.lines": "\u7EA6\u7B2C",
+  "prompt.instruction": "\u8BF7\u5BF9\u4E0B\u9762\u9009\u4E2D\u7684\u539F\u6587\u6267\u884C\u300C{action}\u300D\uFF1A",
+  "prompt.quoteStart": "<<<\u9009\u4E2D\u539F\u6587\u5F00\u59CB",
+  "prompt.quoteEnd": "\u9009\u4E2D\u539F\u6587\u7ED3\u675F>>>",
+  "prompt.descriptionLabel": "\u8865\u5145\u63CF\u8FF0",
+  "prompt.emptyDescription": "\uFF08\u65E0\u8865\u5145\u63CF\u8FF0\uFF0C\u6309\u8BE5\u52A8\u4F5C\u7684\u901A\u5E38\u542B\u4E49\u5904\u7406\uFF09",
+  "prompt.constraint.modify": "\u8981\u6C42\uFF1A\u53EA\u6539\u52A8\u8BE5\u5904\u53CA\u4FDD\u6301\u4E0A\u4E0B\u6587\u901A\u987A\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF0C\u4E0D\u6539\u6587\u4EF6\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
+  "prompt.constraint.adjust": "\u8981\u6C42\uFF1A\u53EA\u505A\u8BED\u6C14\u3001\u7ED3\u6784\u6216\u8854\u63A5\u4E0A\u7684\u5FAE\u8C03\uFF0C\u4E0D\u6539\u53D8\u4E8B\u5B9E\u5185\u5BB9\uFF0C\u4E5F\u4E0D\u52A8\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
+  "prompt.constraint.delete": "\u8981\u6C42\uFF1A\u5220\u9664\u8BE5\u6BB5\uFF1B\u5982\u9700\u4E0A\u4E0B\u6587\u8854\u63A5\u53EF\u5408\u5E76\u76F8\u90BB\u53E5\u5B50\uFF0C\u9664\u6B64\u4E4B\u5916\u4E0D\u6539\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002"
+};
+var en = {
+  "tab.title": "Manuscript review",
+  "guide.title": "Manuscript review",
+  "guide.description": "Browse and review Markdown manuscripts in the working directory",
+  "status.idle": "Idle",
+  "status.running": "Running",
+  "status.updated": "Updated",
+  "status.queued": "Requests from this panel still queued",
+  "list.title": "Manuscripts",
+  "list.loading": "Listing manuscripts\u2026",
+  "list.empty": "No Markdown manuscripts in the working directory.",
+  "list.error": "Failed to list manuscripts.",
+  "list.retry": "Retry",
+  "list.truncated": "list truncated",
+  "list.close": "Close list",
+  "doc.notSelected": "Pick a manuscript from the list to start reviewing.",
+  "doc.loading": "Loading\u2026",
+  "doc.missing": "The manuscript no longer exists (deleted or moved).",
+  "doc.truncated": "File too large: content not fully loaded.",
+  "doc.reload": "Reload",
+  "doc.lines": "lines",
+  "doc.frontmatter": "Frontmatter",
+  "action.modify": "Modify",
+  "action.adjust": "Adjust",
+  "action.delete": "Delete",
+  "dialog.title": "{action} the selected text",
+  "dialog.descriptionPlaceholder": "Detailed description (optional; empty means the action\u2019s usual meaning)",
+  "dialog.send": "Send",
+  "dialog.sending": "Sending\u2026",
+  "dialog.cancel": "Cancel",
+  "dialog.hint": "Ctrl+Enter to send",
+  "dialog.failed": "Failed to send, please retry.",
+  "dialog.unavailable": "The current session is unavailable (not open or closed).",
+  "prompt.tag": "Manuscript review",
+  "prompt.file": "File",
+  "prompt.lines": "around lines",
+  "prompt.instruction": "Please {action} the selected text below:",
+  "prompt.quoteStart": "<<<selection start",
+  "prompt.quoteEnd": "selection end>>>",
+  "prompt.descriptionLabel": "Additional description",
+  "prompt.emptyDescription": "(no extra description; apply the usual meaning of the action)",
+  "prompt.constraint.modify": "Constraints: change only this spot and the minimal context needed for coherence; leave the rest of the file untouched; summarize the change in one sentence when done.",
+  "prompt.constraint.adjust": "Constraints: adjust tone, structure, or flow only; keep the facts; leave the rest untouched; summarize the change in one sentence when done.",
+  "prompt.constraint.delete": "Constraints: delete this passage, merging adjacent sentences only if needed for flow; leave the rest untouched; summarize the change in one sentence when done."
+};
+
+// package/src/client/panel.tsx
+var import_react2 = __toESM(require("react"), 1);
+
+// css-text:D:\Code\just-edit-dsh\package\src\client\panel.module.css
+var panel_default = "/* just-edit review panel styles. Classes are prefixed `je-` and colors come only\n   from host theme tokens, so light/dark and renames degrade without breaking. */\n\n.je-root {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  position: relative;\n  color: var(--dsw-alias-text-color, inherit);\n  font-size: 13px;\n}\n\n/* ---- status bar ---- */\n.je-bar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 10px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  flex: none;\n}\n\n.je-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--dsw-alias-text-color-tertiary, #9aa4b2);\n}\n\n.je-dot-run {\n  background: var(--dsw-alias-success-color, #2ea043);\n  animation: je-pulse 1.2s ease-in-out infinite;\n}\n\n@keyframes je-pulse {\n  0%, 100% { opacity: 1; }\n  50% { opacity: 0.35; }\n}\n\n.je-status {\n  opacity: 0.8;\n}\n\n.je-queued {\n  opacity: 0.85;\n}\n\n.je-spacer {\n  flex: 1;\n}\n\n.je-btn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 2px 6px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-btn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n/* ---- list ---- */\n.je-listbox {\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  max-height: 40%;\n  overflow: auto;\n  flex: none;\n}\n\n.je-listbox-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 10px;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, transparent));\n}\n\n.je-files {\n  list-style: none;\n  margin: 0;\n  padding: 0 4px 6px;\n}\n\n.je-file {\n  display: flex;\n  gap: 8px;\n  width: 100%;\n  text-align: left;\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 3px 8px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-file:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n.je-file-on {\n  background: var(--dsw-alias-selection-bg-color, rgba(36, 123, 191, 0.2));\n}\n\n.je-file-path {\n  flex: 1;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-file-size {\n  opacity: 0.55;\n  flex: none;\n}\n\n/* ---- breadcrumb ---- */\n.je-crumb {\n  display: flex;\n  gap: 10px;\n  padding: 4px 12px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.2));\n  flex: none;\n}\n\n.je-crumb-path {\n  font-weight: 600;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-crumb-meta {\n  opacity: 0.6;\n  flex: none;\n}\n\n/* ---- document ---- */\n.je-body {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 12px 16px 40px;\n}\n\n.je-msg {\n  padding: 18px 6px;\n  opacity: 0.75;\n  display: flex;\n  gap: 10px;\n  align-items: center;\n}\n\n.je-note {\n  opacity: 0.6;\n  font-size: 12px;\n}\n\n.je-doc {\n  max-width: 68ch;\n  margin: 0 auto;\n  line-height: 1.75;\n}\n\n.je-h {\n  line-height: 1.4;\n  margin: 1.1em 0 0.5em;\n}\n\n.je-h1 { font-size: 1.5em; }\n.je-h2 { font-size: 1.3em; }\n.je-h3 { font-size: 1.15em; }\n.je-h4, .je-h5, .je-h6 { font-size: 1.02em; }\n\n.je-p {\n  margin: 0.55em 0;\n  text-indent: 1.5em;\n}\n\n.je-doc .je-h + .je-p,\n.je-doc .je-list + .je-p,\n.je-doc .je-quote + .je-p {\n  text-indent: 0;\n}\n\n.je-list {\n  margin: 0.5em 0;\n  padding-inline-start: 1.8em;\n}\n\n.je-li {\n  margin: 0.2em 0;\n}\n\n.je-check {\n  margin-right: 6px;\n}\n\n.je-quote {\n  margin: 0.7em 0;\n  padding: 0.2em 0.9em;\n  border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));\n  opacity: 0.9;\n}\n\n.je-pre {\n  margin: 0.7em 0;\n  padding: 8px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  overflow: auto;\n  font-size: 12px;\n  line-height: 1.5;\n}\n\n.je-code {\n  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  border-radius: 3px;\n  padding: 0 3px;\n  font-size: 0.95em;\n}\n\n.je-table {\n  border-collapse: collapse;\n  margin: 0.7em 0;\n  font-size: 12.5px;\n}\n\n.je-table th,\n.je-table td {\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  padding: 4px 8px;\n}\n\n.je-hr {\n  border: none;\n  border-top: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  margin: 1.2em 0;\n}\n\n.je-a {\n  color: var(--dsw-alias-link-color, #247bbf);\n  text-decoration: none;\n}\n\n.je-a:hover {\n  text-decoration: underline;\n}\n\n.je-ref {\n  color: var(--dsw-alias-link-color, #247bbf);\n  border-bottom: 1px dashed currentColor;\n}\n\n.je-img {\n  max-width: 100%;\n}\n\n.je-img-missing {\n  opacity: 0.55;\n  font-style: italic;\n}\n\n.je-fm {\n  margin: 0.4em 0 1em;\n  opacity: 0.75;\n}\n\n.je-fm pre {\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.1));\n  padding: 6px 8px;\n  border-radius: 6px;\n  font-size: 12px;\n  overflow: auto;\n}\n\n/* changed-block flash */\n.je-doc [data-je-changed] {\n  animation: je-flash 2.4s ease-out 1;\n  border-radius: 4px;\n}\n\n@keyframes je-flash {\n  0% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.4)); }\n  70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }\n  100% { background: transparent; }\n}\n\n/* ---- toast ---- */\n.je-toast {\n  position: absolute;\n  bottom: 10px;\n  left: 50%;\n  transform: translateX(-50%);\n  padding: 4px 12px;\n  border-radius: 999px;\n  background: var(--dsw-alias-panel-bg-color, rgba(128, 128, 128, 0.2));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  font-size: 12px;\n}\n\n/* ---- selection action bar ---- */\n.je-selbar {\n  position: absolute;\n  display: flex;\n  gap: 2px;\n  padding: 3px;\n  border-radius: 8px;\n  background: var(--dsw-alias-panel-bg-color, rgba(40, 44, 52, 0.95));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);\n  z-index: 20;\n}\n\n.je-selbtn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 4px 10px;\n  border-radius: 6px;\n  cursor: pointer;\n}\n\n.je-selbtn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.2));\n}\n\n/* ---- dialog ---- */\n.je-backdrop {\n  position: absolute;\n  inset: 0;\n  background: rgba(0, 0, 0, 0.35);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 30;\n}\n\n.je-dialog {\n  width: min(440px, calc(100% - 24px));\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, #262a33));\n  color: var(--dsw-alias-text-color, inherit);\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  border-radius: 10px;\n  padding: 12px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);\n}\n\n.je-dialog-head {\n  font-weight: 600;\n}\n\n.je-dialog-meta {\n  opacity: 0.65;\n  font-size: 12px;\n}\n\n.je-quote {\n  max-height: 140px;\n  overflow: auto;\n  padding: 6px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  white-space: pre-wrap;\n  font-size: 12.5px;\n  border: none;\n  opacity: 1;\n  margin: 0;\n}\n\n.je-input {\n  font: inherit;\n  color: inherit;\n  background: var(--dsw-alias-bg-color, rgba(128, 128, 128, 0.08));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  border-radius: 6px;\n  padding: 6px 8px;\n  resize: vertical;\n}\n\n.je-error {\n  color: var(--dsw-alias-error-color, #e5534b);\n  font-size: 12px;\n}\n\n.je-dialog-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.je-hint {\n  flex: 1;\n  opacity: 0.55;\n  font-size: 12px;\n}\n\n.je-btn2 {\n  font: inherit;\n  color: inherit;\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  background: transparent;\n  border-radius: 6px;\n  padding: 4px 12px;\n  cursor: pointer;\n}\n\n.je-btn2-primary {\n  background: var(--dsw-alias-primary-bg-color, #247bbf);\n  border-color: transparent;\n  color: var(--dsw-alias-on-primary-color, #fff);\n}\n\n.je-btn2:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n";
+
+// package/src/client/fs.ts
+var MANUSCRIPT_EXTENSIONS = ["md", "markdown"];
+var MAX_WALK_DEPTH = 12;
+var MAX_WALK_FILES = 2e3;
+function isHiddenName(name) {
+  return name.startsWith(".");
+}
+function isManuscriptPath(path, extensions = MANUSCRIPT_EXTENSIONS) {
+  const dot = path.lastIndexOf(".");
+  if (dot < 0) return false;
+  return extensions.includes(path.slice(dot + 1).toLowerCase());
+}
+async function walkManuscripts(remote, sessionId, signal) {
+  const files = [];
+  const errors = [];
+  let truncated = false;
+  const queue = [{ dir: "", depth: 0 }];
+  while (queue.length > 0) {
+    if (signal.aborted) break;
+    const { dir, depth } = queue.shift();
+    const result = await remote.list(sessionId, dir, signal);
+    if (!result.ok) {
+      if (result.error.code !== "workspace-file/not-found") errors.push(dir || "/");
+      continue;
+    }
+    if (result.value.truncated) truncated = true;
+    for (const entry of result.value.entries) {
+      if (isHiddenName(entry.name)) continue;
+      const child = dir === "" ? entry.name : `${dir}/${entry.name}`;
+      if (entry.type === "directory") {
+        if (depth < MAX_WALK_DEPTH) queue.push({ dir: child, depth: depth + 1 });
+        else truncated = true;
+      } else if (entry.type === "file" && isManuscriptPath(child)) {
+        if (files.length >= MAX_WALK_FILES) {
+          truncated = true;
+          continue;
+        }
+        files.push({ path: child, size: entry.size });
+      }
+    }
+  }
+  files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  return { files, truncated, errors };
+}
+var READ_PAGE_LIMIT = 2e3;
+async function readDocument(remote, sessionId, path, signal, afterVersion) {
+  const first = await remote.read(sessionId, path, { offset: 1, limit: READ_PAGE_LIMIT }, signal);
+  if (!first.ok) return first;
+  if (afterVersion !== void 0 && first.value.version === afterVersion) {
+    return { ok: true, value: { absolutePath: first.value.absolutePath, version: first.value.version, text: first.value.text, lines: first.value.lines, truncated: !first.value.eof } };
+  }
+  let text = first.value.text;
+  let next = first.value.offset + first.value.lines;
+  let last = first.value;
+  while (!last.eof && !signal.aborted) {
+    const page = await remote.read(sessionId, path, { offset: next, limit: READ_PAGE_LIMIT }, signal);
+    if (!page.ok) {
+      if (page.error.code === "workspace-file/too-large") {
+        return { ok: true, value: { absolutePath: last.absolutePath, version: last.version, text, lines: countLines(text), truncated: true } };
+      }
+      return page;
+    }
+    if (page.value.lines === 0) break;
+    text += `
+${page.value.text}`;
+    last = page.value;
+    next = page.value.offset + page.value.lines;
+  }
+  return { ok: true, value: { absolutePath: last.absolutePath, version: last.version, text, lines: countLines(text), truncated: !last.eof } };
+}
+function countLines(text) {
+  if (text.length === 0) return 0;
+  let n = 1;
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
+  return n;
+}
+async function watchFile(remote, sessionId, path, signal, onChange) {
+  const stream = remote.changes(sessionId, path, signal);
+  for await (const frame of stream) {
+    if (signal.aborted) return;
+    if (frame.kind === "change") onChange(frame.change);
+  }
+}
+
+// package/src/client/markdown/render.tsx
+var import_react = __toESM(require("react"), 1);
+
+// package/src/client/markdown/parse.ts
+var RE_HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
+var RE_FENCE = /^([ \t]*)(`{3,}|~{3,})[ \t]*(\S*)/;
+var RE_HR = /^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+var RE_QUOTE = /^[ \t]{0,3}>[ \t]?/;
+var RE_LIST = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/;
+var RE_TASK = /^\[([ xX])\][ \t]+(.*)$/;
+var RE_TABLE_DELIM = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+function parseMarkdown(lines) {
+  return parseLines(lines.map((text, i) => ({ text, line: i + 1 })));
+}
+function parseLines(lines) {
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const text = line.text;
+    if (text.trim() === "") {
+      i++;
+      continue;
+    }
+    const fence = RE_FENCE.exec(text);
+    if (fence) {
+      const marker = fence[2];
+      const lang = fence[3] ?? "";
+      const start = line.line;
+      const body = [];
+      let j = i + 1;
+      for (; j < lines.length; j++) {
+        const close = RE_FENCE.exec(lines[j].text);
+        if (close && close[2][0] === marker[0] && close[2].length >= marker.length && close[3] === "" && lines[j].text.trim().length <= marker.length) break;
+        body.push(dedent(lines[j].text, fence[1]));
+      }
+      blocks.push({ kind: "code", lang, lines: body, start, end: lines[Math.min(j, lines.length - 1)].line });
+      i = j + 1;
+      continue;
+    }
+    if (RE_HR.test(text)) {
+      blocks.push({ kind: "hr", start: line.line, end: line.line });
+      i++;
+      continue;
+    }
+    const heading = RE_HEADING.exec(text);
+    if (heading) {
+      blocks.push({ kind: "heading", level: heading[1].length, text: (heading[2] ?? "").trim(), start: line.line, end: line.line });
+      i++;
+      continue;
+    }
+    if (RE_QUOTE.test(text)) {
+      const start = line.line;
+      const inner = [];
+      let j = i;
+      for (; j < lines.length; j++) {
+        if (RE_QUOTE.test(lines[j].text)) inner.push({ text: lines[j].text.replace(RE_QUOTE, ""), line: lines[j].line });
+        else if (lines[j].text.trim() !== "" && inner.length > 0 && !startsBlock(lines[j].text)) inner.push({ text: lines[j].text, line: lines[j].line });
+        else break;
+      }
+      blocks.push({ kind: "quote", children: parseLines(inner), start, end: inner[inner.length - 1].line });
+      i = j;
+      continue;
+    }
+    if (looksLikeRow(text) && i + 1 < lines.length && RE_TABLE_DELIM.test(lines[i + 1].text) && lines[i + 1].text.includes("-")) {
+      const header = splitRow(text);
+      const aligns = splitRow(lines[i + 1].text).map((cell) => alignOf(cell));
+      const rows = [];
+      let j = i + 2;
+      const start = line.line;
+      for (; j < lines.length && looksLikeRow(lines[j].text); j++) {
+        const cells = splitRow(lines[j].text);
+        while (cells.length < aligns.length) cells.push("");
+        rows.push(cells.slice(0, aligns.length));
+      }
+      blocks.push({ kind: "table", header, aligns, rows, start, end: lines[j - 1].line });
+      i = j;
+      continue;
+    }
+    if (RE_LIST.test(text)) {
+      const group = [];
+      let j = i;
+      const opener = RE_LIST.exec(text);
+      const baseIndent = widthOf(opener[1]);
+      const ordered = /\d/.test(opener[2][0]);
+      while (j < lines.length) {
+        const marker = RE_LIST.exec(lines[j].text);
+        if (marker) {
+          if (widthOf(marker[1]) === baseIndent && /\d/.test(marker[2][0]) !== ordered) break;
+          group.push(lines[j]);
+        } else if (lines[j].text.trim() !== "" && group.length > 0 && !startsBlock(lines[j].text)) group.push(lines[j]);
+        else if (lines[j].text.trim() === "" && group.length > 0 && j + 1 < lines.length && (RE_LIST.test(lines[j + 1].text) || isContinuation(lines[j + 1].text))) {
+          group.push(lines[j]);
+          j++;
+        } else break;
+        j++;
+      }
+      const parsed = parseList(group);
+      if (parsed) {
+        blocks.push(parsed);
+        i = j;
+        continue;
+      }
+    }
+    {
+      const start = line.line;
+      const para = [];
+      let j = i;
+      for (; j < lines.length; j++) {
+        if (lines[j].text.trim() === "" || startsBlock(lines[j].text)) break;
+        para.push(lines[j].text.trim());
+      }
+      blocks.push({ kind: "paragraph", lines: para, start, end: lines[Math.max(i, j - 1)].line });
+      i = j;
+    }
+  }
+  return blocks;
+}
+function startsBlock(text) {
+  return RE_HEADING.test(text) || RE_FENCE.test(text) || RE_HR.test(text) || RE_QUOTE.test(text) || RE_LIST.test(text);
+}
+function isContinuation(text) {
+  return /^[ \t]{2,}\S/.test(text);
+}
+function dedent(text, indent) {
+  if (indent.length === 0) return text;
+  if (text.startsWith(indent)) return text.slice(indent.length);
+  return text.replace(/^[ \t]{1,indent.length}/, "");
+}
+function parseList(group) {
+  const first = RE_LIST.exec(group[0].text);
+  if (!first) return void 0;
+  const baseIndent = widthOf(first[1]);
+  const ordered = /\d/.test(first[2][0]);
+  const items = [];
+  let k = 0;
+  while (k < group.length) {
+    const marker = RE_LIST.exec(group[k].text);
+    if (!marker || widthOf(marker[1]) > baseIndent) {
+      k++;
+      continue;
+    }
+    const itemStart = group[k].line;
+    const markerWidth = marker[1].length + marker[2].length + marker[3].length;
+    const chunk = [{ text: marker[4], line: group[k].line }];
+    let endLine = group[k].line;
+    let m = k + 1;
+    for (; m < group.length; m++) {
+      const nextMarker = RE_LIST.exec(group[m].text);
+      if (nextMarker && widthOf(nextMarker[1]) <= baseIndent) break;
+      chunk.push({ text: undent(group[m].text, markerWidth), line: group[m].line });
+      endLine = group[m].line;
+    }
+    let checkbox;
+    const task = RE_TASK.exec(chunk[0].text);
+    if (task) {
+      checkbox = task[1].toLowerCase() === "x" ? "on" : "off";
+      chunk[0] = { text: task[2], line: chunk[0].line };
+    }
+    const content = parseLines(chunk.filter((l, idx) => idx > 0 ? l.text.trim() !== "" : true));
+    items.push({ content, checkbox, start: itemStart, end: endLine });
+    k = m;
+  }
+  if (items.length === 0) return void 0;
+  return { kind: "list", ordered, start: group[0].line, end: group[group.length - 1].line, items };
+}
+function widthOf(ws) {
+  let w = 0;
+  for (const ch of ws) w += ch === "	" ? 4 : 1;
+  return w;
+}
+function undent(text, n) {
+  let i = 0;
+  while (i < n && i < text.length && (text[i] === " " || text[i] === "	")) i++;
+  return text.slice(i);
+}
+function looksLikeRow(text) {
+  return text.includes("|") && text.trim() !== "";
+}
+function splitRow(text) {
+  let t = text.trim();
+  if (t.startsWith("|")) t = t.slice(1);
+  if (t.endsWith("|")) t = t.slice(0, -1);
+  const cells = [];
+  let current = "";
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === "\\" && t[i + 1] === "|") {
+      current += "|";
+      i++;
+      continue;
+    }
+    if (ch === "|") {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+function alignOf(cell) {
+  const t = cell.trim();
+  const left = t.startsWith(":");
+  const right = t.endsWith(":");
+  if (left && right) return "center";
+  if (right) return "right";
+  if (left) return "left";
+  return "none";
+}
+
+// package/src/client/markdown/inline.ts
+function parseInline(src) {
+  const root = [];
+  let buffer = "";
+  let i = 0;
+  const flush = () => {
+    if (buffer.length > 0) {
+      root.push({ kind: "text", text: buffer });
+      buffer = "";
+    }
+  };
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "\\" && i + 1 < src.length && /[\\`*_~\[\]()#!|]/.test(src[i + 1])) {
+      buffer += src[i + 1];
+      i += 2;
+      continue;
+    }
+    if (ch === "`") {
+      let run = 0;
+      while (src[i + run] === "`") run++;
+      const close = findClosingBacktick(src, i + run, run);
+      if (close !== -1) {
+        flush();
+        let code = src.slice(i + run, close);
+        if (code.length >= 2 && code.startsWith(" ") && code.endsWith(" ")) code = code.slice(1, -1);
+        root.push({ kind: "code", text: code });
+        i = close + run;
+        continue;
+      }
+      buffer += "`".repeat(run);
+      i += run;
+      continue;
+    }
+    if (ch === "!" && src[i + 1] === "[") {
+      const consumed = tryLink(src, i + 1, true);
+      if (consumed !== void 0) {
+        flush();
+        root.push(consumed.node);
+        i = consumed.next;
+        continue;
+      }
+    }
+    if (ch === "[") {
+      const consumed = tryLink(src, i, false);
+      if (consumed !== void 0) {
+        flush();
+        root.push(consumed.node);
+        i = consumed.next;
+        continue;
+      }
+    }
+    if (ch === "~" && src[i + 1] === "~") {
+      const consumed = tryEmphasis(src, i, "~~", "del");
+      if (consumed !== void 0) {
+        flush();
+        root.push(consumed.node);
+        i = consumed.next;
+        continue;
+      }
+    }
+    if (ch === "*" || ch === "_") {
+      const double = src[i + 1] === ch;
+      const token = double ? ch.repeat(2) : ch;
+      const consumed = tryEmphasis(src, i, token, double ? "strong" : "em");
+      if (consumed !== void 0) {
+        flush();
+        root.push(consumed.node);
+        i = consumed.next;
+        continue;
+      }
+    }
+    buffer += ch;
+    i++;
+  }
+  flush();
+  return root;
+}
+function findClosingBacktick(src, from, run) {
+  let i = from;
+  while (i < src.length) {
+    if (src[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (src[i] === "`") {
+      let n = 0;
+      while (src[i + n] === "`") n++;
+      if (n === run) return i;
+      i += n;
+      continue;
+    }
+    i++;
+  }
+  return -1;
+}
+function tryLink(src, at, image) {
+  const labelEnd = matchBracket(src, at, "[", "]");
+  if (labelEnd === -1) return void 0;
+  let i = labelEnd + 1;
+  if (src[i] === " ") i++;
+  if (src[i] !== "(") return void 0;
+  const destEnd = matchBracket(src, i, "(", ")");
+  if (destEnd === -1) return void 0;
+  let dest = src.slice(i + 1, destEnd).trim();
+  const titleMatch = /^(\S+)?\s+(["'])(.*)\2$/.exec(dest);
+  if (titleMatch) dest = titleMatch[1] ?? "";
+  if (dest.startsWith("<") && dest.endsWith(">")) dest = dest.slice(1, -1);
+  const label = src.slice(at + 1, labelEnd);
+  if (image) return { node: { kind: "image", alt: label, url: dest }, next: destEnd + 1 };
+  return { node: { kind: "link", children: parseInline(label), url: dest }, next: destEnd + 1 };
+}
+function tryEmphasis(src, at, token, kind) {
+  const len = token.length;
+  let i = at + len;
+  while (i < src.length) {
+    if (src.startsWith(token, i)) {
+      const inner = src.slice(at + len, i);
+      if (inner.length > 0 && !/^\s|\s$/.test(inner)) {
+        return { node: { kind, children: parseInline(inner) }, next: i + len };
+      }
+    }
+    if (src[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    i++;
+  }
+  return void 0;
+}
+function matchBracket(src, at, open, close) {
+  let depth = 0;
+  for (let i = at; i < src.length; i++) {
+    if (src[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (src[i] === open) depth++;
+    else if (src[i] === close) {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+function classifyUrl(url) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("javascript:") && !url.startsWith("data:")) return url.startsWith("#") ? "anchor" : "external";
+  if (url.startsWith("#")) return "anchor";
+  if (url.startsWith("/")) return "internal";
+  if (/^www\./i.test(url)) return "external";
+  return "internal";
+}
+
+// package/src/client/markdown/render.tsx
+function renderBlocks(blocks, opts = {}) {
+  return blocks.map((block, index) => renderBlock(block, index, opts));
+}
+function blockProps(block, opts) {
+  return {
+    "data-je-s": block.start,
+    "data-je-e": block.end,
+    ...opts.changedStarts?.has(block.start) === true ? { "data-je-changed": 1 } : {}
+  };
+}
+function renderBlock(block, key, opts) {
+  switch (block.kind) {
+    case "heading":
+      return import_react.default.createElement(`h${Math.min(6, block.level)}`, { key, className: `je-h je-h${block.level}`, ...blockProps(block, opts) }, ...renderInline(parseInline(block.text), opts));
+    case "paragraph":
+      return import_react.default.createElement("p", { key, className: "je-p", ...blockProps(block, opts) }, ...block.lines.flatMap((line, i) => [
+        ...i > 0 ? [import_react.default.createElement("br", { key: `br${i}` })] : [],
+        ...renderInline(parseInline(line), opts)
+      ]));
+    case "code":
+      return import_react.default.createElement(
+        "pre",
+        { key, className: "je-pre", ...blockProps(block, opts) },
+        import_react.default.createElement("code", null, block.lines.join("\n"))
+      );
+    case "hr":
+      return import_react.default.createElement("hr", { key, className: "je-hr", ...blockProps(block, opts) });
+    case "quote":
+      return import_react.default.createElement("blockquote", { key, className: "je-quote", ...blockProps(block, opts) }, renderBlocks(block.children, opts));
+    case "list":
+      return renderList(block, key, opts);
+    case "table":
+      return renderTable(block, key, opts);
+  }
+}
+function renderList(list, key, opts) {
+  const tag = list.ordered ? "ol" : "ul";
+  return import_react.default.createElement(
+    tag,
+    { key, className: "je-list", ...blockProps(list, opts) },
+    list.items.map((item, i) => {
+      const single = item.content.length === 1 && item.content[0].kind === "paragraph" ? item.content[0].lines : void 0;
+      const body = single !== void 0 ? single.flatMap((line, j) => [...j > 0 ? [import_react.default.createElement("br", { key: `br${j}` })] : [], ...renderInline(parseInline(line), opts)]) : renderBlocks(item.content, opts);
+      return import_react.default.createElement(
+        "li",
+        { key: i, className: "je-li", ...blockProps(item, opts) },
+        item.checkbox !== void 0 ? import_react.default.createElement("span", { key: "c", className: `je-check je-check-${item.checkbox}`, "aria-hidden": true }, item.checkbox === "on" ? "\u2611" : "\u2610") : null,
+        body
+      );
+    })
+  );
+}
+function renderTable(table, key, opts) {
+  const alignStyle = (index) => {
+    const a = table.aligns[index] ?? "none";
+    return a === "none" ? {} : { textAlign: a };
+  };
+  return import_react.default.createElement(
+    "table",
+    { key, className: "je-table", ...blockProps(table, opts) },
+    import_react.default.createElement("thead", null, import_react.default.createElement(
+      "tr",
+      null,
+      table.header.map((cell, i) => import_react.default.createElement("th", { key: i, style: alignStyle(i) }, ...renderInline(parseInline(cell), opts)))
+    )),
+    import_react.default.createElement("tbody", null, table.rows.map((row, r) => import_react.default.createElement(
+      "tr",
+      { key: r },
+      row.map((cell, c) => import_react.default.createElement("td", { key: c, style: alignStyle(c) }, ...renderInline(parseInline(cell), opts)))
+    )))
+  );
+}
+function renderInline(nodes, opts) {
+  const out = [];
+  nodes.forEach((node, i) => {
+    switch (node.kind) {
+      case "text":
+        out.push(node.text);
+        break;
+      case "code":
+        out.push(import_react.default.createElement("code", { key: i, className: "je-code" }, node.text));
+        break;
+      case "strong":
+        out.push(import_react.default.createElement("strong", { key: i }, ...renderInline(node.children, opts)));
+        break;
+      case "em":
+        out.push(import_react.default.createElement("em", { key: i }, ...renderInline(node.children, opts)));
+        break;
+      case "del":
+        out.push(import_react.default.createElement("del", { key: i }, ...renderInline(node.children, opts)));
+        break;
+      case "link": {
+        const cls = classifyUrl(node.url);
+        if (cls === "external") {
+          out.push(import_react.default.createElement("a", { key: i, className: "je-a", href: node.url, target: "_blank", rel: "noopener noreferrer" }, ...renderInline(node.children, opts)));
+        } else {
+          out.push(import_react.default.createElement("span", { key: i, className: "je-ref" }, ...renderInline(node.children, opts)));
+        }
+        break;
+      }
+      case "image": {
+        const url = node.url.startsWith("http") || node.url.startsWith("data:") ? void 0 : opts.resolveImage?.(node.url);
+        if (url !== void 0) out.push(import_react.default.createElement("img", { key: i, className: "je-img", src: url, alt: node.alt }));
+        else out.push(import_react.default.createElement("span", { key: i, className: "je-img-missing" }, `\u26EC ${node.alt || node.url}`));
+        break;
+      }
+    }
+  });
+  return out;
+}
+function parseDocument(text) {
+  const lines = text.split("\n");
+  const fm = findFrontmatter(lines);
+  if (fm === void 0) return { blocks: parseMarkdown(lines) };
+  const masked = lines.map((line, i) => i >= fm.start && i <= fm.end ? "" : line);
+  return { frontmatter: lines.slice(fm.start + 1, fm.end).join("\n"), blocks: parseMarkdown(masked) };
+}
+function findFrontmatter(lines) {
+  if (lines.length < 2 || lines[0].trim() !== "---") return void 0;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === "---" || lines[i].trim() === "...") return { start: 0, end: i };
+  }
+  return void 0;
+}
+
+// package/src/client/store.ts
+var STORAGE_PREFIX = "just-edit-review:";
+function createStore(deps) {
+  let state = {
+    listStatus: "loading",
+    files: [],
+    listTruncated: false,
+    listErrors: 0,
+    docStatus: "none",
+    blocks: [],
+    changedRanges: [],
+    watching: false
+  };
+  const listeners = /* @__PURE__ */ new Set();
+  const publish = (patch) => {
+    state = { ...state, ...patch };
+    for (const l of listeners) l();
+  };
+  let disposed = false;
+  let listRun = 0;
+  let docRun = 0;
+  let watchAbort;
+  let docAbort;
+  const storageKey = () => `${STORAGE_PREFIX}${String(deps.sessionId)}`;
+  async function runList() {
+    const run = ++listRun;
+    const ac = new AbortController();
+    if (disposed) return;
+    if (state.listStatus !== "ready") publish({ listStatus: "loading" });
+    try {
+      const listing = await walkManuscripts(deps.remote, deps.sessionId, ac.signal);
+      if (run !== listRun || disposed) return;
+      publish({
+        listStatus: "ready",
+        files: listing.files,
+        listTruncated: listing.truncated,
+        listErrors: listing.errors.length
+      });
+      scheduleDirRefresh(listing.files);
+    } catch (error) {
+      if (run !== listRun || disposed) return;
+      publish({ listStatus: "error", listError: String(error?.message ?? error) });
+    }
+  }
+  let dirTimer;
+  let dirAbort;
+  let knownSignature = "";
+  function scheduleDirRefresh(files) {
+    knownSignature = JSON.stringify(files.map((f) => f.path));
+    if (dirAbort !== void 0) return;
+    dirAbort = new AbortController();
+    void (async () => {
+      try {
+        for await (const frame of deps.remote.changes(deps.sessionId, "", dirAbort.signal)) {
+          if (disposed || dirAbort?.signal.aborted) return;
+          if (frame.kind !== "change") continue;
+          clearTimeout(dirTimer);
+          dirTimer = setTimeout(() => {
+            void (async () => {
+              const listing = await walkManuscripts(deps.remote, deps.sessionId, new AbortController().signal);
+              if (disposed) return;
+              const signature = JSON.stringify(listing.files.map((f) => f.path));
+              if (signature !== knownSignature) {
+                knownSignature = signature;
+                publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length });
+              }
+            })().catch(() => {
+            });
+          }, 800);
+        }
+      } catch {
+      }
+    })();
+  }
+  function persistCurrent(path) {
+    try {
+      if (path === void 0) localStorage.removeItem(storageKey());
+      else localStorage.setItem(storageKey(), JSON.stringify({ path }));
+    } catch {
+    }
+  }
+  async function openDoc(path, silent) {
+    const run = ++docRun;
+    docAbort?.abort();
+    docAbort = new AbortController();
+    if (!silent) publish({ current: path, docStatus: "loading", docError: void 0, changedRanges: [] });
+    try {
+      const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0);
+      if (run !== docRun || disposed) return;
+      if (!result.ok) {
+        if (result.error.code === "workspace-file/not-found") publish({ docStatus: "missing", docError: deps.t("doc.missing") });
+        else publish({ docStatus: "none", docError: result.error.message });
+        return;
+      }
+      if (silent && result.value.version === state.doc?.version) return;
+      const parsed = parseDocument(result.value.text);
+      if (silent) {
+        const changed = diffRanges(previousBlocks, parsed.blocks);
+        previousBlocks = parsed.blocks;
+        publish({
+          current: path,
+          docStatus: "ready",
+          doc: result.value,
+          blocks: parsed.blocks,
+          frontmatter: parsed.frontmatter,
+          docError: void 0,
+          refreshedAt: Date.now(),
+          changedRanges: changed.length > 0 && changed.length < 60 ? changed : []
+        });
+        if (changed.length > 0) {
+          clearTimeout(flashTimer);
+          flashTimer = setTimeout(() => publish({ changedRanges: [] }), 2600);
+        }
+      } else {
+        previousBlocks = parsed.blocks;
+        publish({
+          current: path,
+          docStatus: "ready",
+          doc: result.value,
+          blocks: parsed.blocks,
+          frontmatter: parsed.frontmatter,
+          docError: void 0,
+          changedRanges: []
+        });
+        persistCurrent(path);
+        startWatch(result.value.absolutePath);
+      }
+    } catch (error) {
+      if (run !== docRun || disposed) return;
+      publish({ docStatus: "none", docError: String(error?.message ?? error) });
+    }
+  }
+  let watchGeneration = 0;
+  let watchDebounce;
+  function startWatch(absolutePath) {
+    const gen = ++watchGeneration;
+    watchAbort?.abort();
+    clearTimeout(watchDebounce);
+    watchAbort = new AbortController();
+    publish({ watching: true });
+    void (async () => {
+      let retryDelay = 1e3;
+      while (!disposed && !watchAbort?.signal.aborted && gen === watchGeneration) {
+        try {
+          await watchFile(deps.remote, deps.sessionId, absolutePath, watchAbort.signal, (change) => {
+            if (change.absent) {
+              publish({ docStatus: "missing", docError: deps.t("doc.missing") });
+              return;
+            }
+            const path = state.current;
+            if (path === void 0) return;
+            clearTimeout(watchDebounce);
+            watchDebounce = setTimeout(() => {
+              void openDoc(path, true);
+            }, 300);
+          });
+          return;
+        } catch {
+          if (disposed || gen !== watchGeneration) return;
+          await new Promise((r) => setTimeout(r, retryDelay));
+          retryDelay = Math.min(15e3, retryDelay * 2);
+        }
+      }
+    })();
+  }
+  let previousBlocks = [];
+  let flashTimer;
+  function diffRanges(prev, now) {
+    const changed = [];
+    const byLine = /* @__PURE__ */ new Map();
+    for (const b of prev) byLine.set(b.start, blockSignature(b));
+    for (const b of now) {
+      const before = byLine.get(b.start);
+      if (before === void 0 || before !== blockSignature(b)) changed.push({ start: b.start, end: b.end });
+    }
+    return changed;
+  }
+  try {
+    const saved = localStorage.getItem(storageKey());
+    if (saved !== null) {
+      const parsed = JSON.parse(saved);
+      if (typeof parsed.path === "string") void openDoc(parsed.path, false);
+    }
+  } catch {
+  }
+  runList();
+  return {
+    getSnapshot: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    refreshList: () => {
+      void runList();
+    },
+    open: (path) => {
+      void openDoc(path, false);
+    },
+    retry: () => {
+      void runList();
+      if (state.current !== void 0) void openDoc(state.current, false);
+    },
+    dispose: () => {
+      disposed = true;
+      listRun++;
+      docRun++;
+      watchAbort?.abort();
+      docAbort?.abort();
+      dirAbort?.abort();
+      clearTimeout(dirTimer);
+      clearTimeout(watchDebounce);
+      listeners.clear();
+    }
+  };
+}
+function blockSignature(block) {
+  switch (block.kind) {
+    case "paragraph":
+      return `p${block.lines.join("|")}`;
+    case "heading":
+      return `h${block.text}`;
+    case "code":
+      return `c${block.lines.join("|")}`;
+    default:
+      return block.kind;
+  }
+}
+
+// package/src/client/selection.ts
+function selectionBounds(container) {
+  const sel = window.getSelection();
+  if (sel === null || sel.isCollapsed || sel.rangeCount === 0) return void 0;
+  const text = sel.toString();
+  if (text.trim().length === 0) return void 0;
+  const range = sel.getRangeAt(0);
+  if (!container.contains(range.commonAncestorContainer)) return void 0;
+  const startEl = blockAncestor(nodeOf(range.startContainer), container);
+  const endEl = blockAncestor(nodeOf(range.endContainer), container);
+  const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 || r.height > 0);
+  if (rects.length === 0) {
+    const r = range.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return void 0;
+    rects.push(r);
+  }
+  const top = Math.min(...rects.map((r) => r.top));
+  const bottom = Math.max(...rects.map((r) => r.bottom));
+  const left = Math.min(...rects.map((r) => r.left));
+  const right = Math.max(...rects.map((r) => r.right));
+  const start = startEl !== void 0 ? Number(startEl.getAttribute("data-je-s")) : Number(startEl?.getAttribute("data-je-e"));
+  const startLine = Number.isFinite(start) ? start : void 0;
+  const endAttr = endEl?.getAttribute("data-je-e") ?? endEl?.getAttribute("data-je-s");
+  const end = endAttr !== void 0 ? Number(endAttr) : void 0;
+  return {
+    text,
+    startLine,
+    endLine: Number.isFinite(end ?? Number.NaN) ? end : void 0,
+    top,
+    bottom,
+    left,
+    right
+  };
+}
+function nodeOf(node) {
+  return node.nodeType === Node.TEXT_NODE ? node.parentElement ?? node : node;
+}
+function blockAncestor(node, container) {
+  let el = node instanceof Element ? node : node.parentElement;
+  while (el !== null && el !== void 0 && container.contains(el)) {
+    if (el.hasAttribute("data-je-s")) return el;
+    el = el.parentElement ?? void 0;
+  }
+  return void 0;
+}
+
+// package/src/client/prompt.ts
+var REVIEW_ACTIONS = [
+  { id: "modify", labelKey: "action.modify" },
+  { id: "adjust", labelKey: "action.adjust" },
+  { id: "delete", labelKey: "action.delete" }
+];
+function buildReviewMessage(input) {
+  const where = input.startLine !== void 0 ? `${input.copy.file}\uFF1A${input.path}\uFF08${input.copy.lines} ${input.startLine}${input.endLine !== void 0 && input.endLine !== input.startLine ? `\u2013${input.endLine}` : ""}\uFF09` : `${input.copy.file}\uFF1A${input.path}`;
+  const description = input.description.trim().length > 0 ? input.description.trim() : input.copy.emptyDescription;
+  return [
+    `\u3010${input.copy.tag} \xB7 ${input.actionLabel}\u3011${where}`,
+    "",
+    `${input.copy.instruction}`,
+    "",
+    `${input.copy.quoteStart}`,
+    input.selection,
+    `${input.copy.quoteEnd}`,
+    "",
+    `${input.copy.descriptionLabel}\uFF1A${description}`,
+    "",
+    input.copy.constraints[input.action.id]
+  ].join("\n");
+}
+
+// package/src/client/panel.tsx
+function ReviewPanel(props) {
+  const { sessionId, t, useSession, deps } = props;
+  const store = (0, import_react2.useMemo)(() => createStore({ remote: deps.remote, sessionId, t }), [sessionId, deps]);
+  (0, import_react2.useEffect)(() => () => store.dispose(), [store]);
+  const st = (0, import_react2.useSyncExternalStore)(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const snap = useSession !== void 0 ? useSession() : void 0;
+  const running = snap?.running === true;
+  const queuedCount = (snap?.pendingSubmissions ?? []).filter(
+    (p) => typeof p.text === "string" && p.text.startsWith(`\u3010${t("prompt.tag")}`)
+  ).length;
+  const rootRef = (0, import_react2.useRef)(null);
+  const bodyRef = (0, import_react2.useRef)(null);
+  const [selMenu, setSelMenu] = (0, import_react2.useState)();
+  const [dialog, setDialog] = (0, import_react2.useState)();
+  const [showList, setShowList] = (0, import_react2.useState)(st.docStatus !== "ready");
+  const [now, setNow] = (0, import_react2.useState)(() => Date.now());
+  (0, import_react2.useEffect)(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1e3);
+    return () => clearInterval(timer);
+  }, []);
+  const updatedFresh = st.refreshedAt !== void 0 && now - st.refreshedAt < 4e3;
+  (0, import_react2.useEffect)(() => {
+    if (selMenu === void 0 && dialog === void 0) return;
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        setSelMenu(void 0);
+        setDialog((d) => d !== void 0 ? void 0 : d);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selMenu, dialog]);
+  const onMouseUp = () => {
+    const body = bodyRef.current;
+    const root = rootRef.current;
+    if (body === null || root === null) return;
+    const bounds = selectionBounds(body);
+    if (bounds === void 0) {
+      setSelMenu(void 0);
+      return;
+    }
+    const box = root.getBoundingClientRect();
+    const below = bounds.top < 40;
+    const x = Math.min(Math.max(8, (bounds.left + bounds.right) / 2 - box.left), Math.max(8, box.width - 150));
+    const y = below ? bounds.bottom - box.top + 8 : bounds.top - box.top - 40;
+    setSelMenu({ bounds, x, y, below });
+  };
+  const openDialog = (action) => {
+    if (selMenu === void 0) return;
+    setDialog({ action, bounds: selMenu.bounds, description: "", sending: false });
+    setSelMenu(void 0);
+  };
+  const send = async () => {
+    if (dialog === void 0) return;
+    const actionLabel = t(dialog.action.labelKey);
+    const copy = {
+      tag: t("prompt.tag"),
+      file: t("prompt.file"),
+      lines: t("prompt.lines"),
+      instruction: t("prompt.instruction").replace("{action}", actionLabel),
+      quoteStart: t("prompt.quoteStart"),
+      quoteEnd: t("prompt.quoteEnd"),
+      descriptionLabel: t("prompt.descriptionLabel"),
+      emptyDescription: t("prompt.emptyDescription"),
+      constraints: { modify: t("prompt.constraint.modify"), adjust: t("prompt.constraint.adjust"), delete: t("prompt.constraint.delete") }
+    };
+    const text = buildReviewMessage({
+      action: dialog.action,
+      actionLabel,
+      path: st.current ?? "",
+      startLine: dialog.bounds.startLine,
+      endLine: dialog.bounds.endLine,
+      selection: dialog.bounds.text,
+      description: dialog.description,
+      copy
+    });
+    setDialog({ ...dialog, sending: true, error: void 0 });
+    const binding = deps.sessions.binding(sessionId);
+    if (binding === void 0) {
+      setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: t("dialog.unavailable") });
+      return;
+    }
+    const result = await binding.session.prompt([{ type: "text", text }], "queue");
+    if (!result.ok) {
+      setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: result.error?.message ?? t("dialog.failed") });
+      return;
+    }
+    setDialog(void 0);
+    window.getSelection()?.removeAllRanges();
+  };
+  const changedStarts = (0, import_react2.useMemo)(() => new Set(st.changedRanges.map((r) => r.start)), [st.changedRanges]);
+  return /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-root", "data-je-panel": true, ref: rootRef }, /* @__PURE__ */ import_react2.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-bar" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-dot ${running ? "je-dot-run" : "je-dot-idle"}`, "aria-hidden": "true" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-status" }, running ? t("status.running") : t("status.idle")), queuedCount > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-queued", title: t("status.queued") }, "\u23F3", queuedCount), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+    store.refreshList();
+    setShowList(true);
+  }, title: t("list.title") }, "\u2630"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.open(st.current), title: t("doc.reload") }, "\u27F3")), showList && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "navigation", "aria-label": t("list.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("list.title")), st.listTruncated && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, "\xB7 ", t("list.truncated")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(false), "aria-label": t("list.close") }, "\u2715")), st.listStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.loading")), st.listStatus === "error" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.error"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry"))), st.listStatus === "ready" && st.files.length === 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.empty")), /* @__PURE__ */ import_react2.default.createElement("ul", { className: "je-files" }, st.files.map((f) => /* @__PURE__ */ import_react2.default.createElement("li", { key: f.path }, /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: `je-file ${st.current === f.path ? "je-file-on" : ""}`,
+      onClick: () => {
+        store.open(f.path);
+        setShowList(false);
+      }
+    },
+    /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-path" }, f.path),
+    f.size !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-size" }, formatBytes(f.size))
+  ))))), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-crumb", title: st.current }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-path" }, st.current), st.doc?.lines !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-meta" }, st.doc.lines, " ", t("doc.lines"), " \xB7 ", st.doc.text.length > 0 ? formatBytes(st.doc.text.length) : "")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-body", ref: bodyRef, onMouseUp, onMouseDown: (e) => {
+    if (e.target.closest(".je-selbar") === null) setSelMenu(void 0);
+  } }, st.docStatus === "none" && st.current === void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.notSelected")), st.docStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.loading")), st.docStatus === "missing" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.missing")), st.docError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, st.docError), st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("article", { className: "je-doc" }, st.frontmatter !== void 0 && st.frontmatter.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("details", { className: "je-fm" }, /* @__PURE__ */ import_react2.default.createElement("summary", null, t("doc.frontmatter")), /* @__PURE__ */ import_react2.default.createElement("pre", null, st.frontmatter)), renderBlocks(st.blocks, { changedStarts }), st.doc?.truncated === true && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("doc.truncated")))), updatedFresh && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-toast", role: "status" }, t("status.updated")), selMenu !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-selbar", style: { left: selMenu.x, top: selMenu.y }, role: "toolbar" }, REVIEW_ACTIONS.map((a) => /* @__PURE__ */ import_react2.default.createElement("button", { key: a.id, type: "button", className: "je-selbtn", onClick: () => openDialog(a) }, t(a.labelKey)))), dialog !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-backdrop", onMouseDown: (e) => {
+    if (e.target === e.currentTarget) setDialog(void 0);
+  } }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog", role: "dialog", "aria-modal": "true", "aria-label": t("dialog.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-head" }, t("dialog.title").replace("{action}", t(dialog.action.labelKey))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-meta" }, st.current, dialog.bounds.startLine !== void 0 ? ` \xB7 ${t("prompt.lines")} ${dialog.bounds.startLine}${dialog.bounds.endLine !== void 0 && dialog.bounds.endLine !== dialog.bounds.startLine ? `\u2013${dialog.bounds.endLine}` : ""}` : ""), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-quote" }, dialog.bounds.text.length > 600 ? `${dialog.bounds.text.slice(0, 600)}\u2026` : dialog.bounds.text), /* @__PURE__ */ import_react2.default.createElement(
+    "textarea",
+    {
+      className: "je-input",
+      autoFocus: true,
+      rows: 4,
+      placeholder: t("dialog.descriptionPlaceholder"),
+      value: dialog.description,
+      onChange: (e) => setDialog((d) => d === void 0 ? d : { ...d, description: e.target.value }),
+      onKeyDown: (e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send();
+      }
+    }
+  ), dialog.error !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-error" }, dialog.error), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-actions" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.hint")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2", onClick: () => setDialog(void 0) }, t("dialog.cancel")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2 je-btn2-primary", disabled: dialog.sending, onClick: () => void send() }, dialog.sending ? t("dialog.sending") : t("dialog.send"))))));
+}
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// package/src/client/title.tsx
+var import_react3 = __toESM(require("react"), 1);
+function ReviewTitle(props) {
+  return /* @__PURE__ */ import_react3.default.createElement(import_react3.default.Fragment, null, props.t("tab.title"));
+}
+
+// package/src/client/index.ts
+var REVIEW_ID = "@local/just-edit-review";
+var REVIEW_KIND = "just-edit-review";
+var inject = ["slots", "locale", "sidebarRightTabs", "sessions", "remote", "remote.workspaceFiles"];
+function apply(ctx) {
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), "just-edit-review: dictionaries");
+  const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions };
+  const Panel = (props) => ReviewPanel({ ...props, deps });
+  const t = ctx.locale.bind(NS);
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: REVIEW_ID,
+    kind: REVIEW_KIND,
+    priority: "extension",
+    title: () => t("tab.title"),
+    guide: [{
+      id: "manuscripts",
+      order: 450,
+      title: () => t("guide.title"),
+      description: () => t("guide.description")
+    }]
+  }), "just-edit-review: tab type");
+  ctx.effect(() => ctx.slots.inject("sidebar.right.pane.tab", () => ctx.slots.register({
+    name: "sidebar.right.pane.tab",
+    key: REVIEW_ID,
+    locale: NS
+  }, Panel)), "just-edit-review: body");
+  ctx.effect(() => ctx.slots.inject("sidebar.right.pane.tab.title", () => ctx.slots.register({
+    name: "sidebar.right.pane.tab.title",
+    key: REVIEW_ID
+  }, ReviewTitle)), "just-edit-review: title");
+}
+
+    return module.exports;
+  },
+});
+

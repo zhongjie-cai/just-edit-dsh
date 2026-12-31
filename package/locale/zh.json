@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "稿件审阅（just-edit）",
+    "description": "在右侧栏提供会话工作目录下 Markdown 稿件的审阅面板：列举并渲染稿件；选中正文文字后可发起「修改 / 调整 / 删除」请求交给 agent；agent 改稿时面板实时重渲染并展示会话执行状态。全部逻辑在浏览器模块内，仅依赖标准 Remote 契约，可被兼容 dsh-go 宿主直接装载。",
+    "detail": "docs/DETAIL.md"
+  }
+}
