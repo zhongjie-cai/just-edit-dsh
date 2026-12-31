@@ -20,7 +20,7 @@ export const REVIEW_ID = '@local/just-edit-review'
 export const REVIEW_KIND = 'just-edit-review'
 
 /** Required client services; absent ones keep this plugin inactive. */
-export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']
+export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']
 
 /**
  * Register copy, the tab type, and its body/title entries for the module lifetime.
@@ -40,12 +40,13 @@ export function apply(ctx: any): void {
     createElement(ReviewPanel, { ...props, deps }),
   )
 
-  // Cross-opener for the chat card: the right-Sidebar service can open this
-  // tab's page kind with navigation params, which the panel turns into
-  // "open this manuscript, reveal this line". Read it through try/catch: the
-  // Cordis context throws an AccessError for a service not declared in
-  // `inject`, and that must not abort the whole activation (the panel and the
-  // review card still register) when the host has no right Sidebar.
+  // Cross-opener for the chat card: the right-Sidebar navigation face can open
+  // this tab's page kind with navigation params, which the panel turns into
+  // "open this manuscript, reveal this line". It is declared in `inject` (it
+  // ships with `sidebarRightTabs`, which we already require). The read is still
+  // wrapped defensively: the Cordis context throws an AccessError if a host
+  // somehow lacks it, and that must not abort the whole activation — the panel
+  // and review card still register and the card falls back to the editor.
   let openReviewTab: ((params: { file: string; line?: number }) => boolean) | undefined
   try {
     const sidebarRight: any = (ctx as any).sidebarRight
@@ -60,8 +61,8 @@ export function apply(ctx: any): void {
       }
     }
   } catch {
-    // No right Sidebar in this composition; the review card falls back to the
-    // generic editor open.
+    // Right Sidebar absent despite the inject list; the review card falls back
+    // to the generic editor open.
   }
 
   ctx.effect(() => ctx.sidebarRightTabs.register({

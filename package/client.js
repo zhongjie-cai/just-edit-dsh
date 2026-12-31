@@ -1779,7 +1779,7 @@ function ReviewRequestCard({ block, openFile, openReview, t }) {
 // package/src/client/index.ts
 var REVIEW_ID = "@local/just-edit-review";
 var REVIEW_KIND = "just-edit-review";
-var inject = ["slots", "locale", "sidebarRightTabs", "sessions", "remote", "remote.workspaceFiles"];
+var inject = ["slots", "locale", "sidebarRight", "sidebarRightTabs", "sessions", "remote", "remote.workspaceFiles"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "just-edit-review: dictionaries");
   const t = ctx.locale.bind(NS);
