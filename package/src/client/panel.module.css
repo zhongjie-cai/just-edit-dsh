@@ -313,6 +313,19 @@
   white-space: nowrap;
 }
 
+.je-crash {
+  padding: 16px;
+  font-size: 13px;
+}
+
+.je-crash pre {
+  margin-top: 8px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  opacity: 0.8;
+}
+
 /* ---- selection action bar ---- */
 .je-selbar {
   position: absolute;

@@ -7,8 +7,9 @@
  * system, so a dsh-go host that serves the same web client and wire API can
  * load it unchanged.
  */
+import { createElement } from 'react'
 import { NS, zh, en } from './locales.ts'
-import { ReviewPanel } from './panel.tsx'
+import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewTitle } from './title.tsx'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
@@ -27,12 +28,16 @@ export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sessions', 'remot
 export function apply(ctx: any): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'just-edit-review: dictionaries')
 
+  const t = ctx.locale.bind(NS)
+
   // Panel dependencies: stable per plugin activation. The slot framework adds
   // `sessionId`, `useSession`, and `t` to every session-scope tab component.
+  // The boundary turns any panel crash into a readable card, not a blank pane.
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
-  const Panel = (props: any) => ReviewPanel({ ...props, deps })
-
-  const t = ctx.locale.bind(NS)
+  const Panel = (props: any) => createElement(
+    PanelBoundary, { t },
+    createElement(ReviewPanel, { ...props, deps }),
+  )
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
     kind: REVIEW_KIND,

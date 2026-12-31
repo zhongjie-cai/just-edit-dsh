@@ -6,6 +6,10 @@
  *   node build.mjs && node sync.mjs   # then set_plugin enabled:true to recompose
  * pnpm's store files are hard links and read-only, so each target is chmod'ed
  * before the bytes are written.
+ *
+ * Note: DSH Desktop's "Add plugin" links this workspace via a junction and
+ * recreates it on restart; its own runtime resolves junctions fine, so the
+ * desktop profile needs NO sync — rebuilds are live there after a page reload.
  */
 import { chmod, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'

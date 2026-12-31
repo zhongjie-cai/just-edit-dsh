@@ -516,3 +516,24 @@ function imageMime(path: string): string | undefined {
     default: return undefined
   }
 }
+
+/**
+ * Render-failure guard: turns a crash inside the panel into a readable card
+ * instead of an empty div (host error boundaries would otherwise swallow it).
+ */
+export class PanelBoundary extends React.Component<{ t: (key: string) => string; children?: React.ReactNode }, { error?: Error }> {
+  state: { error?: Error } = {}
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error }
+  }
+  render(): React.ReactNode {
+    const e = this.state.error
+    if (e === undefined) return this.props.children ?? null
+    return (
+      <div className="je-crash">
+        <div>{this.props.t('panel.error')}</div>
+        <pre>{String(e.message ?? e)}{(e.stack ?? '').split('\n').slice(1, 4).join('\n')}</pre>
+      </div>
+    )
+  }
+}
