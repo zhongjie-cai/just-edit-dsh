@@ -87,8 +87,10 @@ describe('built client bundle activation', () => {
     const r = activate()
     expect(r.id).toBe('@local/just-edit-review')
 
-    // Service dependencies use the dot-vocabulary of the client runner.
-    expect(r.inject).toEqual(expect.arrayContaining(['slots', 'locale', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']))
+    // Service dependencies use the dot-vocabulary of the client runner. The
+    // navigation face (sidebarRight) and the user-text registry (uiConversation)
+    // back the card/chip jumps; both ship wherever the chat sidebar renders.
+    expect(r.inject).toEqual(expect.arrayContaining(['slots', 'locale', 'uiConversation', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']))
 
     expect(r.localeNs).toBe('justEditReview')
     expect(r.dictionaries).toBeDefined()
@@ -100,15 +102,22 @@ describe('built client bundle activation', () => {
     expect(def.id).toBe('@local/just-edit-review')
     expect(def.kind).toBe('just-edit-review')
     expect(def.priority).toBe('extension')
-    expect(def.title('')).toBe('稿件审阅')
+    // The tab-chip title comes from this thunk (the title seat is not overridden).
+    expect(def.title('')).toBe('just-edit')
     expect(def.guide?.[0].title()).toBe('稿件审阅')
     expect(def.guide?.[0].description?.()).toContain('Markdown')
 
     const names = r.slotRegs.map(s => [s.slot, s.reg.name, s.reg.key])
     expect(names).toEqual(expect.arrayContaining([
       ['sidebar.right.pane.tab', 'sidebar.right.pane.tab', '@local/just-edit-review'],
-      ['sidebar.right.pane.tab.title', 'sidebar.right.pane.tab.title', '@local/just-edit-review'],
+      // The chat-tool review card and the in-message jump chip.
+      ['tool.call.toolview', 'tool.call.toolview', 'review_request'],
+      ['conversation.user.text.node', 'conversation.user.text.node', 'just-edit-review'],
     ]))
+    // The title seat is intentionally NOT overridden: an overriding component
+    // that assumed an injected `t` rendered an empty chip. The framework falls
+    // back to the tab-type `title` thunk.
+    expect(names.some(n => n[0] === 'sidebar.right.pane.tab.title')).toBe(false)
     for (const s of r.slotRegs) expect(s.reg.component).toBeTypeOf('function')
 
     // Disposal path returns clean disposers from every effect.

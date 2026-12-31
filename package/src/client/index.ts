@@ -10,7 +10,6 @@
 import { createElement } from 'react'
 import { NS, zh, en } from './locales.ts'
 import { PanelBoundary, ReviewPanel } from './panel.tsx'
-import { ReviewTitle } from './title.tsx'
 import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
@@ -77,7 +76,11 @@ export function apply(ctx: any): void {
     id: REVIEW_ID,
     kind: REVIEW_KIND,
     priority: 'extension',
-    title: () => t('tab.title'),
+    // The tab-chip title. We intentionally do NOT override the
+    // `sidebar.right.pane.tab.title` seat: the seat injects `useTabInfo`/`tab`
+    // but not `t`, and an overriding component that assumed `t` rendered an
+    // empty chip. Left unregistered, the framework falls back to this thunk.
+    title: () => 'just-edit',
     guide: [{
       id: 'manuscripts',
       order: 450,
@@ -89,10 +92,6 @@ export function apply(ctx: any): void {
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab', key: REVIEW_ID, locale: NS,
   }, Panel)), 'just-edit-review: body')
-
-  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab.title', key: REVIEW_ID,
-  }, ReviewTitle)), 'just-edit-review: title')
 
   // Chat-stream presentation for the Host tool: keyed by the wire tool name,
   // so a `review_request` call renders as a review card instead of the

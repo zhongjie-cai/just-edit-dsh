@@ -41,7 +41,7 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react6 = require("react");
+var import_react5 = require("react");
 
 // package/src/client/locales.ts
 var NS = "justEditReview";
@@ -1723,14 +1723,8 @@ var PanelBoundary = class extends import_react2.default.Component {
   }
 };
 
-// package/src/client/title.tsx
-var import_react3 = __toESM(require("react"), 1);
-function ReviewTitle(props) {
-  return /* @__PURE__ */ import_react3.default.createElement(import_react3.default.Fragment, null, props.t("tab.title"));
-}
-
 // package/src/client/review-card.tsx
-var import_react4 = __toESM(require("react"), 1);
+var import_react3 = __toESM(require("react"), 1);
 function ReviewRequestCard({ block, openFile, openReview, t }) {
   const args = block?.args ?? {};
   const text = (key) => {
@@ -1757,7 +1751,7 @@ function ReviewRequestCard({ block, openFile, openReview, t }) {
   const start = line("startLine");
   const end = line("endLine");
   const range = start === void 0 ? "" : `#${start}${end !== void 0 && end !== start ? `\u2013${end}` : ""}`;
-  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "je-reviewcard" }, /* @__PURE__ */ import_react4.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react4.default.createElement("div", { className: "je-reviewcard-head" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "je-reviewcard-tag" }, t?.("card.title") ?? "\u7A3F\u4EF6\u5BA1\u9605"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "je-reviewcard-action" }, action), file !== "" && /* @__PURE__ */ import_react4.default.createElement(
+  return /* @__PURE__ */ import_react3.default.createElement("div", { className: "je-reviewcard" }, /* @__PURE__ */ import_react3.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react3.default.createElement("div", { className: "je-reviewcard-head" }, /* @__PURE__ */ import_react3.default.createElement("span", { className: "je-reviewcard-tag" }, t?.("card.title") ?? "\u7A3F\u4EF6\u5BA1\u9605"), /* @__PURE__ */ import_react3.default.createElement("span", { className: "je-reviewcard-action" }, action), file !== "" && /* @__PURE__ */ import_react3.default.createElement(
     "button",
     {
       type: "button",
@@ -1774,11 +1768,11 @@ function ReviewRequestCard({ block, openFile, openReview, t }) {
     },
     file,
     range !== "" ? ` ${range}` : ""
-  )), note !== "" && /* @__PURE__ */ import_react4.default.createElement("p", { className: "je-reviewcard-note" }, note), quote !== "" && /* @__PURE__ */ import_react4.default.createElement("blockquote", { className: "je-reviewcard-quote" }, quote));
+  )), note !== "" && /* @__PURE__ */ import_react3.default.createElement("p", { className: "je-reviewcard-note" }, note), quote !== "" && /* @__PURE__ */ import_react3.default.createElement("blockquote", { className: "je-reviewcard-quote" }, quote));
 }
 
 // package/src/client/review-jump.tsx
-var import_react5 = require("react");
+var import_react4 = require("react");
 
 // package/src/client/jump.ts
 var panelOpener;
@@ -1800,7 +1794,7 @@ function ReviewJumpChip({ node, raw }) {
   const file = typeof data.file === "string" ? data.file : void 0;
   const canJump = file !== void 0;
   const hint = file === void 0 ? "" : `${file}${data.line !== void 0 ? ` #${data.line}${data.end !== void 0 && data.end !== data.line ? `\u2013${data.end}` : ""}` : ""}`;
-  return (0, import_react5.createElement)(
+  return (0, import_react4.createElement)(
     "button",
     {
       type: "button",
@@ -1824,10 +1818,10 @@ function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "just-edit-review: dictionaries");
   const t = ctx.locale.bind(NS);
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions };
-  const Panel = (props) => (0, import_react6.createElement)(
+  const Panel = (props) => (0, import_react5.createElement)(
     PanelBoundary,
     { t },
-    (0, import_react6.createElement)(ReviewPanel, { ...props, deps })
+    (0, import_react5.createElement)(ReviewPanel, { ...props, deps })
   );
   let openReviewTab;
   try {
@@ -1849,7 +1843,11 @@ function apply(ctx) {
     id: REVIEW_ID,
     kind: REVIEW_KIND,
     priority: "extension",
-    title: () => t("tab.title"),
+    // The tab-chip title. We intentionally do NOT override the
+    // `sidebar.right.pane.tab.title` seat: the seat injects `useTabInfo`/`tab`
+    // but not `t`, and an overriding component that assumed `t` rendered an
+    // empty chip. Left unregistered, the framework falls back to this thunk.
+    title: () => "just-edit",
     guide: [{
       id: "manuscripts",
       order: 450,
@@ -1862,15 +1860,11 @@ function apply(ctx) {
     key: REVIEW_ID,
     locale: NS
   }, Panel)), "just-edit-review: body");
-  ctx.effect(() => ctx.slots.inject("sidebar.right.pane.tab.title", () => ctx.slots.register({
-    name: "sidebar.right.pane.tab.title",
-    key: REVIEW_ID
-  }, ReviewTitle)), "just-edit-review: title");
   ctx.effect(() => ctx.slots.inject("tool.call.toolview", () => ctx.slots.register({
     name: "tool.call.toolview",
     key: "review_request",
     locale: NS
-  }, (props) => (0, import_react6.createElement)(ReviewRequestCard, { ...props, openReview: openReviewTab }))), "just-edit-review: review card");
+  }, (props) => (0, import_react5.createElement)(ReviewRequestCard, { ...props, openReview: openReviewTab }))), "just-edit-review: review card");
   ctx.effect(() => {
     const marker = `\u3010${t("prompt.tag")} \xB7 `;
     const rule = {
