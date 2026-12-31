@@ -55,6 +55,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   const t = (k: string) => zh[k] ?? k
 
   let Panel: ((props: any) => any) | undefined
+  let ReviewCard: ((props: any) => any) | undefined
   const prompts: string[] = []
   const promptModes: string[] = []
   const ctx = {
@@ -65,6 +66,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
       inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
       register: (options: any, component: any) => {
         if (options.name === 'sidebar.right.pane.tab') Panel = component
+        if (options.name === 'tool.call.toolview' && options.key === 'review_request') ReviewCard = component
         return () => undefined
       },
     },
@@ -83,6 +85,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   }
   apply(ctx)
   if (Panel === undefined) throw new Error('panel component was not registered')
+  if (ReviewCard === undefined) throw new Error('review card was not registered')
 
   const { createRoot } = await import('react-dom/client')
   const { act } = await import('react')
@@ -113,7 +116,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, ReviewCard }
 }
 
 /** Open the list and the only manuscript. */
@@ -492,5 +495,53 @@ describe('panel mount', () => {
     } finally {
       undo()
     }
+  })
+
+  it('review_request calls render as a chat card with an editor jump (tool.call.toolview)', async () => {
+    const { t, cleanup, click, act, ReviewCard } = await mountPanel()
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const { createRoot } = await import('react-dom/client')
+    const root2 = createRoot(host2)
+    const opened: Array<[string, unknown]> = []
+    const fields: Record<string, string> = {
+      file: 'docs/PLAN.md',
+      action: '扩写',
+      note: '这一节的验收标准太模糊，请补可测条款。',
+      quote: '## 验收\n- 面板可用',
+    }
+    const block = {
+      args: {
+        text: (key: string) => fields[key] ?? null,
+        number: (key: string) => (key === 'startLine' ? 5 : key === 'endLine' ? 7 : undefined),
+      },
+    }
+    await act(async () => {
+      root2.render(React.createElement(ReviewCard as any, { block, t, openFile: (p: string, o: unknown) => opened.push([p, o]) }))
+    })
+
+    expect(host2.querySelector('.je-reviewcard-tag')?.textContent).toBe(t('card.title'))
+    expect(host2.querySelector('.je-reviewcard-action')?.textContent).toBe('扩写')
+    const fileBtn = host2.querySelector('.je-reviewcard-file') as HTMLButtonElement
+    expect(fileBtn.textContent).toBe('docs/PLAN.md #5–7')
+    expect(host2.querySelector('.je-reviewcard-note')?.textContent).toContain('验收标准太模糊')
+    expect(host2.querySelector('.je-reviewcard-quote')?.textContent).toContain('面板可用')
+
+    await click(fileBtn)
+    expect(opened).toEqual([['docs/PLAN.md', { line: 5 }]])
+
+    // A partial (streaming) call degrades to whatever arrived.
+    await act(async () => { root2.unmount() })
+    const root3 = createRoot(host2)
+    await act(async () => {
+      root3.render(React.createElement(ReviewCard as any, { block: { args: { text: () => null } }, t, openFile: () => undefined }))
+    })
+    expect(host2.querySelector('.je-reviewcard-tag')?.textContent).toBe(t('card.title'))
+    expect(host2.querySelector('.je-reviewcard-action')?.textContent).toBe(t('card.defaultAction'))
+    expect(host2.querySelector('.je-reviewcard-file')).toBeNull()
+
+    await act(async () => { root3.unmount() })
+    host2.remove()
+    await cleanup()
   })
 })

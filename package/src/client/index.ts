@@ -11,6 +11,7 @@ import { createElement } from 'react'
 import { NS, zh, en } from './locales.ts'
 import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewTitle } from './title.tsx'
+import { ReviewRequestCard } from './review-card.tsx'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
 export const REVIEW_ID = '@local/just-edit-review'
@@ -58,4 +59,12 @@ export function apply(ctx: any): void {
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title', key: REVIEW_ID,
   }, ReviewTitle)), 'just-edit-review: title')
+
+  // Chat-stream presentation for the Host tool: keyed by the wire tool name,
+  // so a `review_request` call renders as a review card instead of the
+  // generic row. Compositions without the slot (or without this client half)
+  // keep the generic ToolCallView the Host declares — presentation only.
+  ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+    name: 'tool.call.toolview', key: 'review_request', locale: NS,
+  }, ReviewRequestCard)), 'just-edit-review: review card')
 }

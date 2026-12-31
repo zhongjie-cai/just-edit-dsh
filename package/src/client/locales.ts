@@ -26,6 +26,10 @@ export const zh: Record<string, string> = {
   'list.search': '搜索稿件…',
   'list.searchEmpty': '没有匹配的稿件。',
 
+  'card.title': '稿件审阅',
+  'card.defaultAction': '审阅',
+  'card.open': '在编辑器中打开',
+
   'doc.notSelected': '从列表选择一篇稿件开始审阅。',
   'doc.loading': '正在读取…',
   'doc.missing': '稿件已不存在（可能被删除或移动）。',
@@ -99,6 +103,10 @@ export const en: Record<string, string> = {
   'list.partialErrors': '{n} unreadable directories',
   'list.search': 'Search manuscripts…',
   'list.searchEmpty': 'No matching manuscripts.',
+
+  'card.title': 'Manuscript review',
+  'card.defaultAction': 'review',
+  'card.open': 'Open in editor',
 
   'doc.notSelected': 'Pick a manuscript from the list to start reviewing.',
   'doc.loading': 'Loading…',

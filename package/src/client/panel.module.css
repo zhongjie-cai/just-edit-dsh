@@ -524,3 +524,60 @@
 .je-action-instr {
   flex: 1 1 auto;
 }
+
+/* ---- chat-stream review card (tool.call.toolview) ---- */
+.je-reviewcard {
+  margin: 4px 0;
+  padding: 8px 12px;
+  max-width: 620px;
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));
+  border-radius: 8px;
+  background: var(--dsw-alias-panel-bg-color, rgba(128, 128, 128, 0.12));
+  color: var(--dsw-alias-text-color, inherit);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.je-reviewcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.je-reviewcard-tag {
+  font-weight: 600;
+}
+
+.je-reviewcard-action {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--dsw-alias-primary-bg-color, #247bbf);
+  color: var(--dsw-alias-on-primary-color, #fff);
+}
+
+.je-reviewcard-file {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  color: var(--dsw-alias-link-color, #247bbf);
+  text-decoration: underline dotted;
+}
+
+.je-reviewcard-note {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+.je-reviewcard-quote {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  max-height: 180px;
+  overflow: auto;
+  border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));
+  color: var(--dsw-alias-text-color-secondary, #8b98a9);
+  white-space: pre-wrap;
+}
