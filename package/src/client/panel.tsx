@@ -87,6 +87,7 @@ function selKeyOf(bounds: SelectionBounds): string {
  */
 export function ReviewPanel(props: any): React.ReactNode {
   const { sessionId, t, useSession, deps } = props as { sessionId: unknown; t: (k: string) => string; useSession?: (selector: (snapshot: any) => any) => any; deps: PanelDeps }
+  const useTabInfo: (() => any) | undefined = typeof props.useTabInfo === 'function' ? props.useTabInfo : undefined
 
   // Store lives in a ref: created once per session, disposed on unmount
   // (not inside useMemo, so a discarded render cannot spawn orphan IO).
@@ -160,6 +161,45 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [dialog, setDialog] = useState<DialogState | undefined>()
   const [showList, setShowList] = useState(false)
   const listAutoOpened = useRef(false)
+
+  // Navigation from openers outside the panel — today the chat-stream card of
+  // `review_request`: openTab('just-edit-review', { params: { file, line } }).
+  // The revision guard makes each open act once; the jump fires when the
+  // target document has actually rendered.
+  const tabInfo = useTabInfo !== undefined ? useTabInfo() : undefined
+  const navSeen = useRef(0)
+  const jumpRef = useRef<{ path: string; line: number } | undefined>()
+  useEffect(() => {
+    const nav = tabInfo?.tab?.navigation
+    if (nav === undefined || typeof nav.revision !== 'number' || nav.revision === navSeen.current) return
+    navSeen.current = nav.revision
+    const params = nav.params as { file?: unknown; line?: unknown } | undefined
+    if (typeof params?.file !== 'string' || params.file === '') return
+    store.open(params.file)
+    if (typeof params.line === 'number' && Number.isInteger(params.line) && params.line >= 1) {
+      jumpRef.current = { path: params.file, line: params.line }
+    }
+  }, [tabInfo])
+  useEffect(() => {
+    const jump = jumpRef.current
+    if (jump === undefined || st.current !== jump.path) return
+    const body = bodyRef.current
+    if (body === null || st.blocks.length === 0) return
+    jumpRef.current = undefined
+    let target: HTMLElement | null = null
+    let best = -1
+    for (const el of Array.from(body.querySelectorAll<HTMLElement>('[data-je-s]'))) {
+      const s = Number(el.getAttribute('data-je-s'))
+      if (s <= jump.line && s > best) { best = s; target = el }
+    }
+    if (target !== null) {
+      target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      const el = target
+      el.classList.add('je-jump-flash')
+      setTimeout(() => el.classList.remove('je-jump-flash'), 1600)
+    }
+  }, [st.current, st.blocks])
+
   const [now, setNow] = useState(() => Date.now())
   const [listQuery, setListQuery] = useState('')
   const [sendMode, setSendMode] = useState<'queue' | 'steer'>(readStoredMode)

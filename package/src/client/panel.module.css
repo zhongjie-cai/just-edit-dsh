@@ -581,3 +581,15 @@
   color: var(--dsw-alias-text-color-secondary, #8b98a9);
   white-space: pre-wrap;
 }
+
+/* Target block revealed by an external open (chat card → review panel). */
+.je-jump-flash {
+  animation: je-jumpflash 1.6s ease-out 1;
+  border-radius: 4px;
+}
+
+@keyframes je-jumpflash {
+  0% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.4)); }
+  70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }
+  100% { background: transparent; }
+}

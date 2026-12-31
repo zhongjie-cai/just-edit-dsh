@@ -21,6 +21,8 @@ interface CardProps {
   block?: { args?: ArgsLike }
   openFile?: (path: string, options?: { line?: number }) => void
   t?: (key: string, params?: Record<string, unknown>) => string
+  /** Opens the review panel on this manuscript (injected by apply); falls back to openFile. */
+  openReview?: (params: { file: string; line?: number }) => boolean
 }
 
 /**
@@ -28,7 +30,7 @@ interface CardProps {
  * @param props - call block, file-opening callback, and bound locale.
  * @returns the rendered card element.
  */
-export function ReviewRequestCard({ block, openFile, t }: CardProps): React.ReactElement {
+export function ReviewRequestCard({ block, openFile, openReview, t }: CardProps): React.ReactElement {
   const args: ArgsLike = block?.args ?? {}
   const text = (key: string): string => {
     try {
@@ -67,10 +69,13 @@ export function ReviewRequestCard({ block, openFile, t }: CardProps): React.Reac
           <button
             type="button"
             className="je-reviewcard-file"
-            title={t?.('card.open') ?? '在编辑器中打开'}
+            title={t?.('card.open') ?? '打开稿件'}
             onClick={() => {
+              const line = start === undefined ? undefined : start
+              // Prefer the review panel; fall back to the generic editor, then to nothing.
+              if (openReview !== undefined && openReview({ file, line })) return
               try {
-                openFile?.(file, start === undefined ? undefined : { line: start })
+                openFile?.(file, line === undefined ? undefined : { line })
               } catch {
                 // A composition without an editor keeps the label as plain text.
               }

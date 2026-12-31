@@ -28,7 +28,7 @@ export const zh: Record<string, string> = {
 
   'card.title': '稿件审阅',
   'card.defaultAction': '审阅',
-  'card.open': '在编辑器中打开',
+  'card.open': '在审阅面板中打开',
 
   'doc.notSelected': '从列表选择一篇稿件开始审阅。',
   'doc.loading': '正在读取…',
@@ -106,7 +106,7 @@ export const en: Record<string, string> = {
 
   'card.title': 'Manuscript review',
   'card.defaultAction': 'review',
-  'card.open': 'Open in editor',
+  'card.open': 'Open in the review panel',
 
   'doc.notSelected': 'Pick a manuscript from the list to start reviewing.',
   'doc.loading': 'Loading…',

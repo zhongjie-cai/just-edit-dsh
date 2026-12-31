@@ -58,10 +58,15 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   let ReviewCard: ((props: any) => any) | undefined
   const prompts: string[] = []
   const promptModes: string[] = []
+  const openedTabs: Array<{ kind: string; params?: unknown }> = []
+  let nav: { revision: number; params?: unknown } = { revision: 0 }
   const ctx = {
     effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
     locale: { register: () => undefined, bind: () => t },
     sidebarRightTabs: { register: () => () => undefined },
+    sidebarRight: {
+      openTab: (kind: string, options?: { params?: unknown }) => { openedTabs.push({ kind, params: options?.params }) },
+    },
     slots: {
       inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
       register: (options: any, component: any) => {
@@ -97,10 +102,13 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   // throws "selector is not a function" when called argument-less).
   const useSession = (sel: (s: unknown) => unknown): unknown => sel(sessionSnap)
   const setSession = (s: unknown): void => { sessionSnap = s }
+  // Fake of the slot-owned tab-info hook (same contract posture as useSession).
+  const useTabInfo = () => ({ tab: { navigation: nav } })
+  const setNav = (n: { revision: number; params?: unknown }): void => { nav = n }
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
 
   await act(async () => {
-    root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, deps }))
+    root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, useTabInfo, deps }))
   })
   const flush = async (n = 12): Promise<void> => {
     for (let i = 0; i < n; i++) await act(async () => { await Promise.resolve() })
@@ -116,7 +124,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, ReviewCard }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, openedTabs }
 }
 
 /** Open the list and the only manuscript. */
@@ -497,8 +505,8 @@ describe('panel mount', () => {
     }
   })
 
-  it('review_request calls render as a chat card with an editor jump (tool.call.toolview)', async () => {
-    const { t, cleanup, click, act, ReviewCard } = await mountPanel()
+  it('review_request calls render as a chat card that jumps to the review panel (tool.call.toolview)', async () => {
+    const { t, cleanup, click, act, ReviewCard, openedTabs } = await mountPanel()
     const host2 = document.createElement('div')
     document.body.appendChild(host2)
     const { createRoot } = await import('react-dom/client')
@@ -527,8 +535,11 @@ describe('panel mount', () => {
     expect(host2.querySelector('.je-reviewcard-note')?.textContent).toContain('验收标准太模糊')
     expect(host2.querySelector('.je-reviewcard-quote')?.textContent).toContain('面板可用')
 
+    // The click lands in the review panel via openTab(page kind, params),
+    // not in the generic editor (openFile stays a mere fallback).
     await click(fileBtn)
-    expect(opened).toEqual([['docs/PLAN.md', { line: 5 }]])
+    expect(opened, 'editor fallback unused when the panel opener works').toHaveLength(0)
+    expect(openedTabs).toEqual([{ kind: 'just-edit-review', params: { file: 'docs/PLAN.md', line: 5 } }])
 
     // A partial (streaming) call degrades to whatever arrived.
     await act(async () => { root2.unmount() })
@@ -542,6 +553,22 @@ describe('panel mount', () => {
 
     await act(async () => { root3.unmount() })
     host2.remove()
+    await cleanup()
+  })
+
+  it('navigation params drive the panel: the opener lands on the named manuscript', async () => {
+    const { host, t, flush, cleanup, click, setNav } = await mountPanel()
+    expect(host.textContent).toContain(t('doc.notSelected'))
+
+    // Simulate openTab('just-edit-review', { params: { file } }) — revision bumps.
+    setNav({ revision: 1, params: { file: 'novel/ch01.md' } })
+    // The fake hook is not subscription-driven: any state change re-renders and re-reads it.
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+
+    expect(host.querySelector('h1')?.textContent).toBe('第一章')
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
     await cleanup()
   })
 })

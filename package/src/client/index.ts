@@ -39,6 +39,25 @@ export function apply(ctx: any): void {
     PanelBoundary, { t },
     createElement(ReviewPanel, { ...props, deps }),
   )
+
+  // Cross-opener for the chat card: the right-Sidebar service can open this
+  // tab's page kind with navigation params, which the panel turns into
+  // "open this manuscript, reveal this line". The service is read defensively
+  // (not added to `inject`) so a composition without it degrades to the
+  // generic editor open instead of taking the whole plugin down.
+  const sidebarRight: any = (ctx as any).sidebarRight
+  const openReviewTab: ((params: { file: string; line?: number }) => boolean) | undefined =
+    typeof sidebarRight?.openTab === 'function'
+      ? (params) => {
+          try {
+            sidebarRight.openTab(REVIEW_KIND, { params })
+            return true
+          } catch {
+            return false
+          }
+        }
+      : undefined
+
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
     kind: REVIEW_KIND,
@@ -66,5 +85,5 @@ export function apply(ctx: any): void {
   // keep the generic ToolCallView the Host declares — presentation only.
   ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
     name: 'tool.call.toolview', key: 'review_request', locale: NS,
-  }, ReviewRequestCard)), 'just-edit-review: review card')
+  }, (props: any) => createElement(ReviewRequestCard, { ...props, openReview: openReviewTab }))), 'just-edit-review: review card')
 }
