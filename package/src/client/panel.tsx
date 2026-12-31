@@ -30,12 +30,55 @@ interface DialogState {
   quote: string
   fromSource: boolean
   description: string
+  /** Custom action instruction (replaces the generic instruction line). */
+  instruction?: string
   error?: string
   sending: boolean
 }
 
 /** Upper bound on the quoted passage sent into the prompt. */
 const MAX_QUOTE_CHARS = 8000
+
+/** One user-defined review action, persisted per browser. */
+interface CustomAction {
+  id: string
+  label: string
+  instruction: string
+}
+
+const MODE_KEY = 'just-edit-review:mode'
+const ACTIONS_KEY = 'just-edit-review:actions'
+
+function readStoredMode(): 'queue' | 'steer' {
+  try { return localStorage.getItem(MODE_KEY) === 'steer' ? 'steer' : 'queue' } catch { return 'queue' }
+}
+
+function storeMode(mode: 'queue' | 'steer'): void {
+  try { localStorage.setItem(MODE_KEY, mode) } catch { /* best-effort */ }
+}
+
+function readStoredActions(): CustomAction[] {
+  try {
+    const raw = localStorage.getItem(ACTIONS_KEY)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((a): a is CustomAction => typeof a === 'object' && a !== null
+        && typeof (a as CustomAction).id === 'string' && typeof (a as CustomAction).label === 'string'
+        && typeof (a as CustomAction).instruction === 'string')
+      .slice(0, 12)
+  } catch { return [] }
+}
+
+function persistActions(actions: CustomAction[]): void {
+  try { localStorage.setItem(ACTIONS_KEY, JSON.stringify(actions)) } catch { /* best-effort */ }
+}
+
+/** Position fingerprint of a selection; guards the dismissal from reopening. */
+function selKeyOf(bounds: SelectionBounds): string {
+  return `${Math.round(bounds.top)}:${Math.round(bounds.bottom)}:${Math.round(bounds.left)}:${Math.round(bounds.right)}:${bounds.text.length}`
+}
 
 /**
  * Panel body mounted by the right-Sidebar slot.
@@ -118,6 +161,12 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [showList, setShowList] = useState(false)
   const listAutoOpened = useRef(false)
   const [now, setNow] = useState(() => Date.now())
+  const [listQuery, setListQuery] = useState('')
+  const [sendMode, setSendMode] = useState<'queue' | 'steer'>(readStoredMode)
+  const [customActions, setCustomActions] = useState<CustomAction[]>(readStoredActions)
+  const [showActions, setShowActions] = useState(false)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const prevFocus = useRef<HTMLElement | null>(null)
 
   // Toast freshness window; the 1s tick runs only while it (or a clock) matters.
   const toastTtl = 2600
@@ -144,7 +193,10 @@ export function ReviewPanel(props: any): React.ReactNode {
     if (selMenu === undefined && dialog === undefined) return
     const onDown = (event: MouseEvent): void => {
       const target = event.target as HTMLElement
-      if (selMenu !== undefined && target.closest('.je-selbar') === null) setSelMenu(undefined)
+      if (selMenu !== undefined && target.closest('.je-selbar') === null) {
+        dismissedSel.current = selKeyOf(selMenu.bounds)
+        setSelMenu(undefined)
+      }
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
@@ -157,6 +209,7 @@ export function ReviewPanel(props: any): React.ReactNode {
         setDialog(undefined)
         window.getSelection()?.removeAllRanges()
       } else {
+        if (selMenu !== undefined) dismissedSel.current = selKeyOf(selMenu.bounds)
         setSelMenu(undefined)
       }
     }
@@ -181,18 +234,82 @@ export function ReviewPanel(props: any): React.ReactNode {
     }
   }, [selMenu])
 
-  const onMouseUp = (): void => {
+  // Selection menu, shared by mouse-up and `selectionchange` (keyboard
+  // selection with Shift+arrows after any focus lands in the text).
+  const dismissedSel = useRef<string | undefined>()
+  const buildSelMenu = (): SelMenu | undefined => {
     const body = bodyRef.current
     const root = rootRef.current
-    if (body === null || root === null) return
+    if (body === null || root === null) return undefined
     const bounds = selectionBounds(body)
-    if (bounds === undefined) { setSelMenu(undefined); return }
+    if (bounds === undefined) return undefined
     const box = root.getBoundingClientRect()
     const below = bounds.top - box.top < 44
     const x = (bounds.left + bounds.right) / 2 - box.left
     const y = below ? bounds.bottom - box.top + 8 : bounds.top - box.top - 40
-    setSelMenu({ bounds, x, y })
+    return { bounds, x, y }
   }
+  const onMouseUp = (): void => {
+    const sm = buildSelMenu()
+    if (sm === undefined) { setSelMenu(undefined); return }
+    dismissedSel.current = undefined
+    setSelMenu(sm)
+  }
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onSelChange = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const sm = buildSelMenu()
+        if (sm === undefined) { setSelMenu(undefined); return }
+        const key = selKeyOf(sm.bounds)
+        if (dismissedSel.current === key) return
+        setSelMenu(sm)
+      }, 150)
+    }
+    document.addEventListener('selectionchange', onSelChange)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', onSelChange)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- buildSelMenu reads refs only
+  }, [])
+
+  // Dialog focus trap: Tab cycles inside the dialog; closing restores the
+  // previously focused element.
+  const dialogOpen = dialog !== undefined
+  useEffect(() => {
+    if (!dialogOpen) return
+    prevFocus.current = document.activeElement as HTMLElement | null
+    const onTab = (event: KeyboardEvent): void => {
+      if (event.key !== 'Tab') return
+      const dlg = dialogRef.current
+      if (dlg === null) return
+      const items = Array.from(dlg.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex="0"]'))
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement as HTMLElement | null
+      const outside = active === null || !dlg.contains(active)
+      if (event.shiftKey) {
+        if (active === first || outside) { event.preventDefault(); last.focus() }
+      } else if (active === last || outside) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onTab)
+    return () => {
+      document.removeEventListener('keydown', onTab)
+      const el = prevFocus.current
+      if (el !== null && el.isConnected) { try { el.focus() } catch { /* element may have gone away */ } }
+    }
+  }, [dialogOpen])
+
+  const shownFiles = useMemo(() => {
+    const q = listQuery.trim().toLowerCase()
+    return q === '' ? st.files : st.files.filter(f => f.path.toLowerCase().includes(q))
+  }, [listQuery, st.files])
 
   // Clamp the bar inside the panel using its measured width (language-dependent).
   useLayoutEffect(() => {
@@ -217,18 +334,18 @@ export function ReviewPanel(props: any): React.ReactNode {
   const openDialog = (action: ReviewAction): void => {
     if (selMenu === undefined) return
     const { quote, fromSource } = quoteFor(selMenu.bounds)
-    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: '', sending: false })
+    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: '', instruction: action.instruction, sending: false })
     setSelMenu(undefined)
   }
 
   const send = async (): Promise<void> => {
     if (dialog === undefined || dialog.sending) return
-    const actionLabel = t(dialog.action.labelKey)
+    const actionLabel = dialog.action.label ?? t(dialog.action.labelKey)
     const copy = {
       tag: t('prompt.tag'),
       file: t('prompt.file'),
       lines: t('prompt.lines'),
-      instruction: t('prompt.instruction').replace('{action}', actionLabel),
+      instruction: (dialog.instruction ?? t('prompt.instruction')).replace('{action}', actionLabel),
       quoteStart: t('prompt.quoteStart'),
       quoteEnd: t('prompt.quoteEnd'),
       descriptionLabel: t('prompt.descriptionLabel'),
@@ -252,7 +369,10 @@ export function ReviewPanel(props: any): React.ReactNode {
         setDialog(d => (d === undefined ? d : { ...d, sending: false, error: t('dialog.unavailable') }))
         return
       }
-      const result = await binding.session.prompt([{ type: 'text', text }], 'queue')
+      // Steer interrupts the running turn; when idle it falls back to queue
+      // (matching the official client's placement rule).
+      const mode = sendMode === 'steer' && running ? 'steer' : 'queue'
+      const result = await binding.session.prompt([{ type: 'text', text }], mode)
       if (!result.ok) {
         setDialog(d => (d === undefined ? d : { ...d, sending: false, error: result.error?.message ?? t('dialog.failed') }))
         return
@@ -380,15 +500,65 @@ export function ReviewPanel(props: any): React.ReactNode {
           </span>
         )}
         <button type="button" className="je-btn" onClick={() => { store.refreshList(); setShowList(true) }} title={t('list.title')}>☰</button>
+        <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('action.custom')}>⚙</button>
         {st.current !== undefined && (
           <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.open(st.current as string) }} title={t('doc.reload')}>⟳</button>
         )}
       </div>
 
+      {showActions && (
+        <div className="je-listbox" role="group" aria-label={t('action.editTitle')}>
+          <div className="je-listbox-head">
+            <span>{t('action.editTitle')}</span>
+            <span className="je-spacer" />
+            <button type="button" className="je-btn" onClick={() => setShowActions(false)} aria-label={t('list.close')}>✕</button>
+          </div>
+          <div className="je-note">{t('action.editHint')}</div>
+          {customActions.map(a => (
+            <div key={a.id} className="je-action-row">
+              <input
+                className="je-input je-action-label"
+                value={a.label}
+                placeholder={t('action.labelPlaceholder')}
+                onChange={e => { const next = customActions.map(x => x.id === a.id ? { ...x, label: e.target.value } : x); setCustomActions(next); persistActions(next) }}
+              />
+              <input
+                className="je-input je-action-instr"
+                value={a.instruction}
+                placeholder={t('action.instructionPlaceholder').replace('{action}', a.label || t('action.custom'))}
+                onChange={e => { const next = customActions.map(x => x.id === a.id ? { ...x, instruction: e.target.value } : x); setCustomActions(next); persistActions(next) }}
+              />
+              <button
+                type="button"
+                className="je-btn"
+                title={t('action.remove')}
+                onClick={() => { const next = customActions.filter(x => x.id !== a.id); setCustomActions(next); persistActions(next) }}
+              >✕</button>
+            </div>
+          ))}
+          <div>
+            <button
+              type="button"
+              className="je-btn2"
+              onClick={() => { const next = [...customActions, { id: `c${Date.now().toString(36)}`, label: '', instruction: '' }]; setCustomActions(next); persistActions(next) }}
+            >+ {t('action.add')}</button>
+          </div>
+        </div>
+      )}
+
       {showList && (
         <div className="je-listbox" role="navigation" aria-label={t('list.title')}>
           <div className="je-listbox-head">
             <span>{t('list.title')}</span>
+            <input
+              className="je-search"
+              type="search"
+              value={listQuery}
+              placeholder={t('list.search')}
+              aria-label={t('list.search')}
+              onChange={e => setListQuery(e.target.value)}
+            />
+            {listQuery.trim() !== '' && <span className="je-note">{shownFiles.length}/{st.files.length}</span>}
             {st.listTruncated && <span className="je-note">· {t('list.truncated')}</span>}
             {st.listErrors > 0 && (
               <span className="je-note" title={(st.listErrorDetails ?? []).join('\n')}>· {t('list.partialErrors').replace('{n}', String(st.listErrors))}</span>
@@ -414,7 +584,10 @@ export function ReviewPanel(props: any): React.ReactNode {
             </div>
           )}
           <ul className="je-files">
-            {st.files.map(f => (
+            {listQuery.trim() !== '' && shownFiles.length === 0 && (
+              <li><div className="je-msg">{t('list.searchEmpty')}</div></li>
+            )}
+            {shownFiles.map(f => (
               <li key={f.path}>
                 <button
                   type="button"
@@ -475,16 +648,18 @@ export function ReviewPanel(props: any): React.ReactNode {
 
       {selMenu !== undefined && (
         <div className="je-selbar" ref={selbarRef} style={{ left: selMenu.x, top: selMenu.y }} role="toolbar">
-          {REVIEW_ACTIONS.map(a => (
-            <button key={a.id} type="button" className="je-selbtn" onMouseDown={e => e.preventDefault()} onClick={() => openDialog(a)}>{t(a.labelKey)}</button>
+          {[...REVIEW_ACTIONS, ...customActions
+            .filter(a => a.label.trim() !== '' && a.instruction.trim() !== '')
+            .map(a => ({ id: a.id, labelKey: '', label: a.label, instruction: a.instruction }))].map(a => (
+            <button key={a.id} type="button" className="je-selbtn" onMouseDown={e => e.preventDefault()} onClick={() => openDialog(a)}>{a.label ?? t(a.labelKey)}</button>
           ))}
         </div>
       )}
 
       {dialog !== undefined && (
         <div className="je-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) { setDialog(undefined); window.getSelection()?.removeAllRanges() } }}>
-          <div className="je-dialog" role="dialog" aria-modal="true" aria-label={t('dialog.title')}>
-            <div className="je-dialog-head">{t('dialog.title').replace('{action}', t(dialog.action.labelKey))}</div>
+          <div className="je-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('dialog.title')}>
+            <div className="je-dialog-head">{t('dialog.title').replace('{action}', dialog.action.label ?? t(dialog.action.labelKey))}</div>
             <div className="je-dialog-meta">
               {st.current}{dialog.bounds.startLine !== undefined ? ` · ${t('prompt.lines')} ${dialog.bounds.startLine}${dialog.bounds.endLine !== undefined && dialog.bounds.endLine !== dialog.bounds.startLine ? `–${dialog.bounds.endLine}` : ''}` : ''}{dialog.fromSource ? ` · ${t('dialog.sourceQuote')}` : ''}
             </div>
@@ -499,6 +674,12 @@ export function ReviewPanel(props: any): React.ReactNode {
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !dialog.sending) void send() }}
             />
             {dialog.error !== undefined && <div className="je-error">{dialog.error}</div>}
+            <div className="je-mode">
+              <span className="je-hint">{t('dialog.mode')}</span>
+              <button type="button" className={`je-seg ${sendMode === 'queue' ? 'je-seg-on' : ''}`} onClick={() => { setSendMode('queue'); storeMode('queue') }}>{t('mode.queue')}</button>
+              <button type="button" className={`je-seg ${sendMode === 'steer' ? 'je-seg-on' : ''}`} disabled={!running} title={running ? t('mode.steerHint') : t('mode.steerIdle')} onClick={() => { setSendMode('steer'); storeMode('steer') }}>{t('mode.steer')}</button>
+              {sendMode === 'steer' && !running && <span className="je-note">{t('mode.steerIdle')}</span>}
+            </div>
             <div className="je-dialog-actions">
               <span className="je-hint">{t('dialog.hint')}</span>
               <button type="button" className="je-btn2" onClick={() => { setDialog(undefined); window.getSelection()?.removeAllRanges() }}>{t('dialog.cancel')}</button>

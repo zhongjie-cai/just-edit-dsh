@@ -36,8 +36,8 @@ export interface DocumentText {
   truncated: boolean
 }
 
-/** Extensions treated as manuscripts. Mirrors just-edit minus `.txt` (see REQUIREMENTS Q5). */
-export const MANUSCRIPT_EXTENSIONS = ['md', 'markdown']
+/** Extensions treated as manuscripts. v1.1 adds plain `.txt` (REQUIREMENTS Q5 resolved). */
+export const MANUSCRIPT_EXTENSIONS = ['md', 'markdown', 'txt']
 
 export const MAX_WALK_DEPTH = 12
 export const MAX_WALK_FILES = 2000

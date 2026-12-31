@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
+import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
 import { countLines, isManuscriptPath, walkManuscripts } from '../package/src/client/fs.ts'
@@ -179,8 +180,16 @@ describe('workspace walk', () => {
 
   it('extension test is case-insensitive', () => {
     expect(isManuscriptPath('a/b.MARKDOWN')).toBe(true)
-    expect(isManuscriptPath('a/b.txt')).toBe(false)
+    expect(isManuscriptPath('a/b.txt')).toBe(true)
+    expect(isManuscriptPath('a/b.TXT')).toBe(true)
     expect(isManuscriptPath('noext')).toBe(false)
+  })
+
+  it('plainTextBlocks makes one paragraph per non-blank line, with exact line anchors', () => {
+    const blocks = plainTextBlocks('第一行\n\n第二行\n第三行\n')
+    expect(blocks.length).toBe(3)
+    expect(blocks[0]).toMatchObject({ kind: 'paragraph', start: 1, end: 1, lines: ['第一行'] })
+    expect(blocks[2]).toMatchObject({ kind: 'paragraph', start: 4, end: 4, lines: ['第三行'] })
   })
 
   it('notes failing directories with their error codes and keeps walking', async () => {

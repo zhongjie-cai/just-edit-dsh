@@ -224,12 +224,24 @@ locales.ts      zh/en 文案键
 
 - **单测（Node，vitest）**：markdown 子集解析（块边界、行区间、frontmatter、HTML 转义）、diff 标记、消息模板、选区→行区间映射（纯函数部分）。
 - **页面验证**：安装 bundle 后在本 Web GUI 逐条走 FR 验收（见 PLAN 各里程碑验收），并截图确认 tab、动作条、对话框、跟进高亮。
-- **工具路径对照**（user-actions 规范）：v1 不新增 agent 工具；面板动作=普通消息，agent 用既有 fs 工具完成，无需双路实现。
+- **工具路径对照**（user-actions 规范）：v1 不新增 agent 工具；面板动作=普通消息，agent 用既有 fs 工具完成，无需双路实现。v1.1 新增宿主 `review_request` 是**反方向**通道（agent→人 的审阅请求），与面板的 人→agent 消息互不重叠，无共享写路径。
 
 ## 11. 未来方向（非 v1）
 
 - 「询问」动作与标注持久化（把 DSH 面板变成 just-edit 式审阅存储：`.just-edit/` JSON 可由 agent 工具读写）；
 - 稿件间相对链接跳转、上一个/下一个稿件；
 - per-tool 活动流与文件级 diff 查看（复用 `workspaceChanges`）；
-- 变更逐行 diff 标记、宽模式全屏排版、`.txt` 支持、自定义动作模板（Config）；
+- 变更逐行 diff 标记、宽模式全屏排版；
 - 与 just-edit 服务端格式互操作（导出审阅记录）。
+
+## 12. v1.1 增量（已实现）
+
+| 决策 | 内容 | 关键契约/理由 |
+|---|---|---|
+| D16 steer 开关 | 对话框「发送方式：排队/打断」；`session.prompt(items, 'queue' \| 'steer')` | 官方 client 放置规则（`client/sessions/session.ts:246`）：空闲时 steer 退回普通发送 → 面板在 `running=false` 时禁用打断按钮并在发送时强制 queue；选择持久化于 localStorage（全局，不分会话） |
+| D17 `.txt` | 列举扩展名加 `txt`；渲染用 `plainTextBlocks`（每非空行一个 paragraph 块） | 行锚点 `data-je-s` 与源行一一对应，引区精确；不做 Markdown 块语法解析 |
+| D18 列表搜索 | 客户端过滤（`path` 小写子串），列表头输入框 + `命中/总数` | 走查已缓存全列表，无需 search 契约 |
+| D19 自定义动作 | 面板「⚙」编辑器，`{id,label,instruction}` 存 localStorage；动作条在内置三项后追加；instruction 替换消息模板中的 instruction 行，约束回退 `adjust` | 原计划的 Host Config 路线放弃：`Config` 无公开的 client 读面（`dsh-config-editor` 直接写 profile YAML、`settings` remote 是 settings 域），桥接需要自建 Remote 服务，收益不匹配成本 |
+| D20 键盘可达 | `selectionchange`（150ms 防抖）也驱动动作条；dismissal 记录选区指纹防重开；对话框焦点陷阱（Tab 循环 + 关闭后焦点归还） | 无需鼠标即可 选区→动作条→对话框→发送 |
+| D21 `review_request` 工具 | 宿主半区注册零依赖纯对象 `ToolDefinition`（`parameters`/`output.schema` 直接写 JSON Schema）；输出即面板同款结构块文本；不写文件、不加自定义会话事件 | `ctx.tools.register(assertToolDefinition)` 只要求 `output:{schema,render}`（`dsh-tools/src/entries.ts:40`）；不 import `dsh-tools`/`schemastery` 是因 junction 安装形态下 Node resolution 在链接处失败（rc.5 桌面 profile 实测 -4094）；dsh-go 无宿主 JS 时优雅降级（仅工具不注册） |
+| 面板卡片（未做） | review_request 在面板中的独立卡片需要消费会话事件流；client 会话契约无公开事件订阅面（chat items 由渲染器专有管道持有） | 工具的 render 文本已随会话记录在任何界面可见，卡片列为未来项 |

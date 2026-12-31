@@ -25,6 +25,23 @@ export interface MdTable { kind: 'table'; header: string[]; aligns: Align[]; row
 
 export type MdBlock = MdHeading | MdParagraph | MdCode | MdQuote | MdHr | MdList | MdTable
 
+/**
+ * One-paragraph-per-line blocks for plain `.txt` manuscripts: line breaks are
+ * structural there, and every block maps to exactly one source line, which
+ * keeps selection→line quoting exact. Blank lines separate (and drop).
+ * @param text - complete file text (LF-normalized).
+ * @returns paragraph blocks, one per non-blank line.
+ */
+export function plainTextBlocks(text: string): MdBlock[] {
+  const lines = text.split('\n')
+  const blocks: MdBlock[] = []
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim().length === 0) continue
+    blocks.push({ kind: 'paragraph', lines: [lines[i]], start: i + 1, end: i + 1 })
+  }
+  return blocks
+}
+
 /** One source line paired with its 1-based number in the original document. */
 export interface SrcLine { text: string; line: number }
 

@@ -6,6 +6,7 @@
 import type { DocumentText, FilesRemote, ManuscriptEntry } from './fs.ts'
 import { readDocument, watchFile, walkManuscripts } from './fs.ts'
 import type { MdBlock } from './markdown/parse.ts'
+import { plainTextBlocks } from './markdown/parse.ts'
 import { parseDocument } from './markdown/render.tsx'
 import { changedLineRanges } from './markdown/diff.ts'
 
@@ -173,7 +174,10 @@ export function createStore(deps: StoreDeps): StoreHandle {
       }
       // A watch nudge whose version matches what we hold: nothing to redo.
       if (silent && result.value.version === state.doc?.version) return
-      const parsed = parseDocument(result.value.text)
+      // Plain `.txt`: one paragraph per line, no frontmatter, no block syntax.
+      const parsed = /\.txt$/i.test(path)
+        ? { blocks: plainTextBlocks(result.value.text), frontmatter: undefined as string | undefined }
+        : parseDocument(result.value.text)
       if (silent) {
         const changed = changedLineRanges(previousText.split('\n'), result.value.text.split('\n'))
         previousText = result.value.text

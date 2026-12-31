@@ -58,12 +58,14 @@ var zh = {
   "watch.off": "\u81EA\u52A8\u8DDF\u8FDB\u5DF2\u6682\u505C\uFF08\u6B63\u5728\u91CD\u8FDE\uFF09",
   "list.title": "\u7A3F\u4EF6\u5217\u8868",
   "list.loading": "\u6B63\u5728\u5217\u4E3E\u7A3F\u4EF6\u2026",
-  "list.empty": "\u5DE5\u4F5C\u76EE\u5F55\u4E0B\u6CA1\u6709\u627E\u5230 Markdown \u7A3F\u4EF6\u3002",
+  "list.empty": "\u5DE5\u4F5C\u76EE\u5F55\u4E0B\u6CA1\u6709\u627E\u5230\u7A3F\u4EF6\uFF08Markdown / txt\uFF09\u3002",
   "list.error": "\u5217\u4E3E\u5931\u8D25\u3002",
   "list.retry": "\u91CD\u8BD5",
   "list.truncated": "\u5217\u8868\u5DF2\u88AB\u622A\u65AD",
   "list.close": "\u5173\u95ED\u5217\u8868",
   "list.partialErrors": "{n} \u4E2A\u76EE\u5F55\u65E0\u6CD5\u8BFB\u53D6",
+  "list.search": "\u641C\u7D22\u7A3F\u4EF6\u2026",
+  "list.searchEmpty": "\u6CA1\u6709\u5339\u914D\u7684\u7A3F\u4EF6\u3002",
   "doc.notSelected": "\u4ECE\u5217\u8868\u9009\u62E9\u4E00\u7BC7\u7A3F\u4EF6\u5F00\u59CB\u5BA1\u9605\u3002",
   "doc.loading": "\u6B63\u5728\u8BFB\u53D6\u2026",
   "doc.missing": "\u7A3F\u4EF6\u5DF2\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u88AB\u5220\u9664\u6216\u79FB\u52A8\uFF09\u3002",
@@ -75,6 +77,13 @@ var zh = {
   "action.modify": "\u4FEE\u6539",
   "action.adjust": "\u8C03\u6574",
   "action.delete": "\u5220\u9664",
+  "action.custom": "\u81EA\u5B9A\u4E49\u52A8\u4F5C",
+  "action.add": "\u6DFB\u52A0",
+  "action.labelPlaceholder": "\u6309\u94AE\u540D\uFF08\u5982\uFF1A\u6269\u5199\uFF09",
+  "action.instructionPlaceholder": "\u6307\u4EE4\uFF08\u4F5C\u4E3A\u300C{action}\u300D\u6267\u884C\uFF09",
+  "action.remove": "\u5220\u9664\u8BE5\u52A8\u4F5C",
+  "action.editTitle": "\u81EA\u5B9A\u4E49\u5BA1\u9605\u52A8\u4F5C",
+  "action.editHint": "\u81EA\u5B9A\u4E49\u52A8\u4F5C\u4F1A\u51FA\u73B0\u5728\u9009\u533A\u52A8\u4F5C\u6761\u4E0A\uFF0C\u4E0E\u5185\u7F6E\u52A8\u4F5C\u540C\u6837\u8FDB\u5165\u5BF9\u8BDD\u6846\u4E0E\u6D88\u606F\u3002",
   "dialog.title": "\u5BF9\u9009\u4E2D\u5185\u5BB9\u6267\u884C\u300C{action}\u300D",
   "dialog.descriptionPlaceholder": "\u8BE6\u7EC6\u63CF\u8FF0\uFF08\u53EF\u7559\u7A7A\uFF0C\u7559\u7A7A\u5219\u6309\u8BE5\u52A8\u4F5C\u7684\u901A\u5E38\u542B\u4E49\u5904\u7406\uFF09",
   "dialog.send": "\u53D1\u9001",
@@ -85,6 +94,11 @@ var zh = {
   "dialog.unavailable": "\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528\uFF08\u53EF\u80FD\u5C1A\u672A\u6253\u5F00\u6216\u5DF2\u5173\u95ED\uFF09\u3002",
   "dialog.escWarn": "\u518D\u6309\u4E00\u6B21 Esc \u5C06\u5173\u95ED\u5E76\u4E22\u5F03\u8349\u7A3F\u3002",
   "dialog.sourceQuote": "\u5F15\u7528\u4E3A Markdown \u6E90\u7801",
+  "dialog.mode": "\u53D1\u9001\u65B9\u5F0F",
+  "mode.queue": "\u6392\u961F",
+  "mode.steer": "\u6253\u65AD",
+  "mode.steerHint": "\u6253\u65AD\u5F53\u524D\u8F6E\uFF0C\u7ACB\u5373\u6CE8\u5165\u672C\u6307\u4EE4",
+  "mode.steerIdle": "agent \u5F53\u524D\u7A7A\u95F2\uFF0C\u53D1\u9001\u65F6\u5C06\u9000\u56DE\u6392\u961F",
   "prompt.tag": "\u7A3F\u4EF6\u5BA1\u9605",
   "prompt.file": "\u6587\u4EF6",
   "prompt.lines": "\u7EA6\u7B2C",
@@ -111,12 +125,14 @@ var en = {
   "watch.off": "Auto-follow paused (reconnecting)",
   "list.title": "Manuscripts",
   "list.loading": "Listing manuscripts\u2026",
-  "list.empty": "No Markdown manuscripts in the working directory.",
+  "list.empty": "No manuscripts (Markdown / txt) in the working directory.",
   "list.error": "Failed to list manuscripts.",
   "list.retry": "Retry",
   "list.truncated": "list truncated",
   "list.close": "Close list",
   "list.partialErrors": "{n} unreadable directories",
+  "list.search": "Search manuscripts\u2026",
+  "list.searchEmpty": "No matching manuscripts.",
   "doc.notSelected": "Pick a manuscript from the list to start reviewing.",
   "doc.loading": "Loading\u2026",
   "doc.missing": "The manuscript no longer exists (deleted or moved).",
@@ -128,6 +144,13 @@ var en = {
   "action.modify": "Modify",
   "action.adjust": "Adjust",
   "action.delete": "Delete",
+  "action.custom": "Custom actions",
+  "action.add": "Add",
+  "action.labelPlaceholder": "Button label (e.g. Expand)",
+  "action.instructionPlaceholder": "Instruction (runs as \u201C{action}\u201D)",
+  "action.remove": "Remove this action",
+  "action.editTitle": "Custom review actions",
+  "action.editHint": "Custom actions join the selection bar and go through the same dialog and message format.",
   "dialog.title": "{action} the selected text",
   "dialog.descriptionPlaceholder": "Detailed description (optional; empty means the action\u2019s usual meaning)",
   "dialog.send": "Send",
@@ -138,6 +161,11 @@ var en = {
   "dialog.unavailable": "The current session is unavailable (not open or closed).",
   "dialog.escWarn": "Press Esc again to close; the draft will be lost.",
   "dialog.sourceQuote": "quoted from Markdown source",
+  "dialog.mode": "Send as",
+  "mode.queue": "Queue",
+  "mode.steer": "Steer",
+  "mode.steerHint": "Interrupt the running turn and inject this instruction now",
+  "mode.steerIdle": "The agent is idle; sending falls back to queue",
   "prompt.tag": "Manuscript review",
   "prompt.file": "File",
   "prompt.lines": "around lines",
@@ -155,10 +183,10 @@ var en = {
 var import_react2 = __toESM(require("react"), 1);
 
 // css-text:D:\Code\just-edit-dsh\package\src\client\panel.module.css
-var panel_default = "/* just-edit review panel styles. Classes are prefixed `je-` and colors come only\n   from host theme tokens, so light/dark and renames degrade without breaking. */\n\n.je-root {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  position: relative;\n  color: var(--dsw-alias-text-color, inherit);\n  font-size: 13px;\n}\n\n/* ---- status bar ---- */\n.je-bar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 10px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  flex: none;\n}\n\n.je-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--dsw-alias-text-color-tertiary, #9aa4b2);\n}\n\n.je-dot-run {\n  background: var(--dsw-alias-success-color, #2ea043);\n  animation: je-pulse 1.2s ease-in-out infinite;\n}\n\n@keyframes je-pulse {\n  0%, 100% { opacity: 1; }\n  50% { opacity: 0.35; }\n}\n\n.je-status {\n  opacity: 0.8;\n}\n\n.je-queued {\n  opacity: 0.85;\n}\n\n.je-spacer {\n  flex: 1;\n}\n\n.je-btn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 2px 6px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-btn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n/* ---- list ---- */\n.je-listbox {\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  max-height: 40%;\n  overflow: auto;\n  flex: none;\n}\n\n.je-listbox-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 10px;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, transparent));\n}\n\n.je-files {\n  list-style: none;\n  margin: 0;\n  padding: 0 4px 6px;\n}\n\n.je-file {\n  display: flex;\n  gap: 8px;\n  width: 100%;\n  text-align: left;\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 3px 8px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-file:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n.je-file-on {\n  background: var(--dsw-alias-selection-bg-color, rgba(36, 123, 191, 0.2));\n}\n\n.je-file-path {\n  flex: 1;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-file-size {\n  opacity: 0.55;\n  flex: none;\n}\n\n/* ---- breadcrumb ---- */\n.je-crumb {\n  display: flex;\n  gap: 10px;\n  padding: 4px 12px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.2));\n  flex: none;\n}\n\n.je-crumb-path {\n  font-weight: 600;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-crumb-meta {\n  opacity: 0.6;\n  flex: none;\n}\n\n/* ---- document ---- */\n.je-body {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 12px 16px 40px;\n}\n\n.je-msg {\n  padding: 18px 6px;\n  opacity: 0.75;\n  display: flex;\n  gap: 10px;\n  align-items: center;\n}\n\n.je-note {\n  opacity: 0.6;\n  font-size: 12px;\n}\n\n.je-doc {\n  max-width: 68ch;\n  margin: 0 auto;\n  line-height: 1.75;\n}\n\n.je-h {\n  line-height: 1.4;\n  margin: 1.1em 0 0.5em;\n}\n\n.je-h1 { font-size: 1.5em; }\n.je-h2 { font-size: 1.3em; }\n.je-h3 { font-size: 1.15em; }\n.je-h4, .je-h5, .je-h6 { font-size: 1.02em; }\n\n.je-p {\n  margin: 0.55em 0;\n  text-indent: 1.5em;\n}\n\n.je-doc .je-h + .je-p,\n.je-doc .je-list + .je-p,\n.je-doc .je-bq + .je-p {\n  text-indent: 0;\n}\n\n.je-list {\n  margin: 0.5em 0;\n  padding-inline-start: 1.8em;\n}\n\n.je-li {\n  margin: 0.2em 0;\n}\n\n.je-check {\n  margin-right: 6px;\n}\n\n.je-bq {\n  margin: 0.7em 0;\n  padding: 0.2em 0.9em;\n  border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));\n  opacity: 0.9;\n}\n\n.je-pre {\n  margin: 0.7em 0;\n  padding: 8px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  overflow: auto;\n  font-size: 12px;\n  line-height: 1.5;\n}\n\n.je-code {\n  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  border-radius: 3px;\n  padding: 0 3px;\n  font-size: 0.95em;\n}\n\n.je-table {\n  border-collapse: collapse;\n  margin: 0.7em 0;\n  font-size: 12.5px;\n}\n\n.je-table th,\n.je-table td {\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  padding: 4px 8px;\n}\n\n.je-hr {\n  border: none;\n  border-top: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  margin: 1.2em 0;\n}\n\n.je-a {\n  color: var(--dsw-alias-link-color, #247bbf);\n  text-decoration: none;\n}\n\n.je-a:hover {\n  text-decoration: underline;\n}\n\n.je-ref {\n  color: var(--dsw-alias-link-color, #247bbf);\n  border-bottom: 1px dashed currentColor;\n}\n\n.je-img {\n  max-width: 100%;\n}\n\n.je-img-missing {\n  opacity: 0.55;\n  font-style: italic;\n}\n\n.je-fm {\n  margin: 0.4em 0 1em;\n  opacity: 0.75;\n}\n\n.je-fm pre {\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.1));\n  padding: 6px 8px;\n  border-radius: 6px;\n  font-size: 12px;\n  overflow: auto;\n}\n\n/* changed-block flash */\n.je-doc [data-je-changed] {\n  animation: je-flash 2.4s ease-out 1;\n  border-radius: 4px;\n}\n\n@keyframes je-flash {\n  0% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.4)); }\n  70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }\n  100% { background: transparent; }\n}\n\n/* ---- toast ---- */\n.je-toast {\n  position: absolute;\n  bottom: 10px;\n  left: 50%;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 4px 12px;\n  border-radius: 999px;\n  background: var(--dsw-alias-panel-bg-color, rgba(128, 128, 128, 0.2));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  font-size: 12px;\n  white-space: nowrap;\n}\n\n.je-crash {\n  padding: 16px;\n  font-size: 13px;\n}\n\n.je-crash pre {\n  margin-top: 8px;\n  font-size: 11px;\n  white-space: pre-wrap;\n  word-break: break-all;\n  opacity: 0.8;\n}\n\n/* ---- selection action bar ---- */\n.je-selbar {\n  position: absolute;\n  display: flex;\n  gap: 2px;\n  padding: 3px;\n  border-radius: 8px;\n  background: var(--dsw-alias-panel-bg-color, rgba(40, 44, 52, 0.95));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);\n  z-index: 20;\n}\n\n.je-selbtn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 4px 10px;\n  border-radius: 6px;\n  cursor: pointer;\n}\n\n.je-selbtn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.2));\n}\n\n/* ---- dialog ---- */\n.je-backdrop {\n  position: absolute;\n  inset: 0;\n  background: rgba(0, 0, 0, 0.35);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 30;\n}\n\n.je-dialog {\n  width: min(440px, calc(100% - 24px));\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, #262a33));\n  color: var(--dsw-alias-text-color, inherit);\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  border-radius: 10px;\n  padding: 12px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);\n}\n\n.je-dialog-head {\n  font-weight: 600;\n}\n\n.je-dialog-meta {\n  opacity: 0.65;\n  font-size: 12px;\n}\n\n.je-dquote {\n  max-height: 140px;\n  overflow: auto;\n  padding: 6px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  white-space: pre-wrap;\n  font-size: 12.5px;\n  border: none;\n  opacity: 1;\n  margin: 0;\n  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);\n}\n\n.je-watch {\n  font-size: 11px;\n  opacity: 0.8;\n}\n\n.je-watch-off {\n  color: var(--dsw-alias-warning-color, #d29922);\n}\n\n.je-input {\n  font: inherit;\n  color: inherit;\n  background: var(--dsw-alias-bg-color, rgba(128, 128, 128, 0.08));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  border-radius: 6px;\n  padding: 6px 8px;\n  resize: vertical;\n}\n\n.je-error {\n  color: var(--dsw-alias-error-color, #e5534b);\n  font-size: 12px;\n}\n\n.je-dialog-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.je-hint {\n  flex: 1;\n  opacity: 0.55;\n  font-size: 12px;\n}\n\n.je-btn2 {\n  font: inherit;\n  color: inherit;\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  background: transparent;\n  border-radius: 6px;\n  padding: 4px 12px;\n  cursor: pointer;\n}\n\n.je-btn2-primary {\n  background: var(--dsw-alias-primary-bg-color, #247bbf);\n  border-color: transparent;\n  color: var(--dsw-alias-on-primary-color, #fff);\n}\n\n.je-btn2:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n\n/* Empty-list diagnostics: per-directory failure notes + retry. */\n.je-empty-detail {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  margin-top: 8px;\n  text-align: left;\n  word-break: break-all;\n}\n";
+var panel_default = "/* just-edit review panel styles. Classes are prefixed `je-` and colors come only\n   from host theme tokens, so light/dark and renames degrade without breaking. */\n\n.je-root {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  position: relative;\n  color: var(--dsw-alias-text-color, inherit);\n  font-size: 13px;\n}\n\n/* ---- status bar ---- */\n.je-bar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 10px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  flex: none;\n}\n\n.je-dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--dsw-alias-text-color-tertiary, #9aa4b2);\n}\n\n.je-dot-run {\n  background: var(--dsw-alias-success-color, #2ea043);\n  animation: je-pulse 1.2s ease-in-out infinite;\n}\n\n@keyframes je-pulse {\n  0%, 100% { opacity: 1; }\n  50% { opacity: 0.35; }\n}\n\n.je-status {\n  opacity: 0.8;\n}\n\n.je-queued {\n  opacity: 0.85;\n}\n\n.je-spacer {\n  flex: 1;\n}\n\n.je-btn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 2px 6px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-btn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n/* ---- list ---- */\n.je-listbox {\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));\n  max-height: 40%;\n  overflow: auto;\n  flex: none;\n}\n\n.je-listbox-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 10px;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, transparent));\n}\n\n.je-files {\n  list-style: none;\n  margin: 0;\n  padding: 0 4px 6px;\n}\n\n.je-file {\n  display: flex;\n  gap: 8px;\n  width: 100%;\n  text-align: left;\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 3px 8px;\n  border-radius: 4px;\n  cursor: pointer;\n}\n\n.je-file:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));\n}\n\n.je-file-on {\n  background: var(--dsw-alias-selection-bg-color, rgba(36, 123, 191, 0.2));\n}\n\n.je-file-path {\n  flex: 1;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-file-size {\n  opacity: 0.55;\n  flex: none;\n}\n\n/* ---- breadcrumb ---- */\n.je-crumb {\n  display: flex;\n  gap: 10px;\n  padding: 4px 12px;\n  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.2));\n  flex: none;\n}\n\n.je-crumb-path {\n  font-weight: 600;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.je-crumb-meta {\n  opacity: 0.6;\n  flex: none;\n}\n\n/* ---- document ---- */\n.je-body {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 12px 16px 40px;\n}\n\n.je-msg {\n  padding: 18px 6px;\n  opacity: 0.75;\n  display: flex;\n  gap: 10px;\n  align-items: center;\n}\n\n.je-note {\n  opacity: 0.6;\n  font-size: 12px;\n}\n\n.je-doc {\n  max-width: 68ch;\n  margin: 0 auto;\n  line-height: 1.75;\n}\n\n.je-h {\n  line-height: 1.4;\n  margin: 1.1em 0 0.5em;\n}\n\n.je-h1 { font-size: 1.5em; }\n.je-h2 { font-size: 1.3em; }\n.je-h3 { font-size: 1.15em; }\n.je-h4, .je-h5, .je-h6 { font-size: 1.02em; }\n\n.je-p {\n  margin: 0.55em 0;\n  text-indent: 1.5em;\n}\n\n.je-doc .je-h + .je-p,\n.je-doc .je-list + .je-p,\n.je-doc .je-bq + .je-p {\n  text-indent: 0;\n}\n\n.je-list {\n  margin: 0.5em 0;\n  padding-inline-start: 1.8em;\n}\n\n.je-li {\n  margin: 0.2em 0;\n}\n\n.je-check {\n  margin-right: 6px;\n}\n\n.je-bq {\n  margin: 0.7em 0;\n  padding: 0.2em 0.9em;\n  border-left: 3px solid var(--dsw-alias-border-color-strong, rgba(128, 128, 128, 0.45));\n  opacity: 0.9;\n}\n\n.je-pre {\n  margin: 0.7em 0;\n  padding: 8px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  overflow: auto;\n  font-size: 12px;\n  line-height: 1.5;\n}\n\n.je-code {\n  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  border-radius: 3px;\n  padding: 0 3px;\n  font-size: 0.95em;\n}\n\n.je-table {\n  border-collapse: collapse;\n  margin: 0.7em 0;\n  font-size: 12.5px;\n}\n\n.je-table th,\n.je-table td {\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  padding: 4px 8px;\n}\n\n.je-hr {\n  border: none;\n  border-top: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  margin: 1.2em 0;\n}\n\n.je-a {\n  color: var(--dsw-alias-link-color, #247bbf);\n  text-decoration: none;\n}\n\n.je-a:hover {\n  text-decoration: underline;\n}\n\n.je-ref {\n  color: var(--dsw-alias-link-color, #247bbf);\n  border-bottom: 1px dashed currentColor;\n}\n\n.je-img {\n  max-width: 100%;\n}\n\n.je-img-missing {\n  opacity: 0.55;\n  font-style: italic;\n}\n\n.je-fm {\n  margin: 0.4em 0 1em;\n  opacity: 0.75;\n}\n\n.je-fm pre {\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.1));\n  padding: 6px 8px;\n  border-radius: 6px;\n  font-size: 12px;\n  overflow: auto;\n}\n\n/* changed-block flash */\n.je-doc [data-je-changed] {\n  animation: je-flash 2.4s ease-out 1;\n  border-radius: 4px;\n}\n\n@keyframes je-flash {\n  0% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.4)); }\n  70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }\n  100% { background: transparent; }\n}\n\n/* ---- toast ---- */\n.je-toast {\n  position: absolute;\n  bottom: 10px;\n  left: 50%;\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 4px 12px;\n  border-radius: 999px;\n  background: var(--dsw-alias-panel-bg-color, rgba(128, 128, 128, 0.2));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.3));\n  font-size: 12px;\n  white-space: nowrap;\n}\n\n.je-crash {\n  padding: 16px;\n  font-size: 13px;\n}\n\n.je-crash pre {\n  margin-top: 8px;\n  font-size: 11px;\n  white-space: pre-wrap;\n  word-break: break-all;\n  opacity: 0.8;\n}\n\n/* ---- selection action bar ---- */\n.je-selbar {\n  position: absolute;\n  display: flex;\n  gap: 2px;\n  padding: 3px;\n  border-radius: 8px;\n  background: var(--dsw-alias-panel-bg-color, rgba(40, 44, 52, 0.95));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);\n  z-index: 20;\n}\n\n.je-selbtn {\n  border: none;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  padding: 4px 10px;\n  border-radius: 6px;\n  cursor: pointer;\n}\n\n.je-selbtn:hover {\n  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.2));\n}\n\n/* ---- dialog ---- */\n.je-backdrop {\n  position: absolute;\n  inset: 0;\n  background: rgba(0, 0, 0, 0.35);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 30;\n}\n\n.je-dialog {\n  width: min(440px, calc(100% - 24px));\n  background: var(--dsw-alias-panel-bg-color, var(--dsw-alias-bg-color, #262a33));\n  color: var(--dsw-alias-text-color, inherit);\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  border-radius: 10px;\n  padding: 12px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);\n}\n\n.je-dialog-head {\n  font-weight: 600;\n}\n\n.je-dialog-meta {\n  opacity: 0.65;\n  font-size: 12px;\n}\n\n.je-dquote {\n  max-height: 140px;\n  overflow: auto;\n  padding: 6px 10px;\n  border-radius: 6px;\n  background: var(--dsw-alias-code-bg-color, rgba(128, 128, 128, 0.12));\n  white-space: pre-wrap;\n  font-size: 12.5px;\n  border: none;\n  opacity: 1;\n  margin: 0;\n  font-family: var(--dsw-alias-code-font-family, ui-monospace, Consolas, monospace);\n}\n\n.je-watch {\n  font-size: 11px;\n  opacity: 0.8;\n}\n\n.je-watch-off {\n  color: var(--dsw-alias-warning-color, #d29922);\n}\n\n.je-input {\n  font: inherit;\n  color: inherit;\n  background: var(--dsw-alias-bg-color, rgba(128, 128, 128, 0.08));\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));\n  border-radius: 6px;\n  padding: 6px 8px;\n  resize: vertical;\n}\n\n.je-error {\n  color: var(--dsw-alias-error-color, #e5534b);\n  font-size: 12px;\n}\n\n.je-dialog-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n\n.je-hint {\n  flex: 1;\n  opacity: 0.55;\n  font-size: 12px;\n}\n\n.je-btn2 {\n  font: inherit;\n  color: inherit;\n  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));\n  background: transparent;\n  border-radius: 6px;\n  padding: 4px 12px;\n  cursor: pointer;\n}\n\n.je-btn2-primary {\n  background: var(--dsw-alias-primary-bg-color, #247bbf);\n  border-color: transparent;\n  color: var(--dsw-alias-on-primary-color, #fff);\n}\n\n.je-btn2:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n\n/* Empty-list diagnostics: per-directory failure notes + retry. */\n.je-empty-detail {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  margin-top: 8px;\n  text-align: left;\n  word-break: break-all;\n}\n\n/* List search box. */\n.je-search {\n  flex: 0 1 140px;\n  min-width: 60px;\n  margin-left: 8px;\n  padding: 2px 6px;\n  font-size: 12px;\n  color: inherit;\n  background: var(--dsw-alias-input-bg-color, rgba(255, 255, 255, 0.06));\n  border: 1px solid var(--dsw-alias-border-color, rgba(255, 255, 255, 0.16));\n  border-radius: 4px;\n}\n\n/* Send-mode segments in the request dialog. */\n.je-mode {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-top: 8px;\n}\n\n.je-seg {\n  padding: 2px 10px;\n  font-size: 12px;\n  color: inherit;\n  background: transparent;\n  border: 1px solid var(--dsw-alias-border-color, rgba(255, 255, 255, 0.2));\n  border-radius: 999px;\n  cursor: pointer;\n}\n\n.je-seg-on {\n  border-color: var(--dsw-alias-primary-bg-color, #247bbf);\n  background: var(--dsw-alias-primary-bg-color, #247bbf);\n  color: var(--dsw-alias-on-primary-color, #fff);\n}\n\n.je-seg:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n/* Custom-actions editor rows. */\n.je-action-row {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  margin-top: 6px;\n}\n\n.je-action-label {\n  flex: 0 0 90px;\n}\n\n.je-action-instr {\n  flex: 1 1 auto;\n}\n";
 
 // package/src/client/fs.ts
-var MANUSCRIPT_EXTENSIONS = ["md", "markdown"];
+var MANUSCRIPT_EXTENSIONS = ["md", "markdown", "txt"];
 var MAX_WALK_DEPTH = 12;
 var MAX_WALK_FILES = 2e3;
 function isHiddenName(name) {
@@ -241,10 +269,16 @@ async function watchFile(remote, sessionId, path, signal, onChange) {
   }
 }
 
-// package/src/client/markdown/render.tsx
-var import_react = __toESM(require("react"), 1);
-
 // package/src/client/markdown/parse.ts
+function plainTextBlocks(text) {
+  const lines = text.split("\n");
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim().length === 0) continue;
+    blocks.push({ kind: "paragraph", lines: [lines[i]], start: i + 1, end: i + 1 });
+  }
+  return blocks;
+}
 var RE_HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$/;
 var RE_FENCE = /^([ \t]*)(`{3,}|~{3,})[ \t]*(\S*)/;
 var RE_HR = /^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
@@ -452,6 +486,9 @@ function alignOf(cell) {
   if (left) return "left";
   return "none";
 }
+
+// package/src/client/markdown/render.tsx
+var import_react = __toESM(require("react"), 1);
 
 // package/src/client/markdown/inline.ts
 function parseInline(src) {
@@ -904,7 +941,7 @@ function createStore(deps) {
         return;
       }
       if (silent && result.value.version === state.doc?.version) return;
-      const parsed = parseDocument(result.value.text);
+      const parsed = /\.txt$/i.test(path) ? { blocks: plainTextBlocks(result.value.text), frontmatter: void 0 } : parseDocument(result.value.text);
       if (silent) {
         const changed = changedLineRanges(previousText.split("\n"), result.value.text.split("\n"));
         previousText = result.value.text;
@@ -1087,12 +1124,47 @@ function buildReviewMessage(input) {
     "",
     `${input.copy.descriptionLabel}\uFF1A${description}`,
     "",
-    input.copy.constraints[input.action.id]
+    input.copy.constraints[input.action.id] ?? input.copy.constraints.adjust
   ].join("\n");
 }
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
+var MODE_KEY = "just-edit-review:mode";
+var ACTIONS_KEY = "just-edit-review:actions";
+function readStoredMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === "steer" ? "steer" : "queue";
+  } catch {
+    return "queue";
+  }
+}
+function storeMode(mode) {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+  }
+}
+function readStoredActions() {
+  try {
+    const raw = localStorage.getItem(ACTIONS_KEY);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((a) => typeof a === "object" && a !== null && typeof a.id === "string" && typeof a.label === "string" && typeof a.instruction === "string").slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+function persistActions(actions) {
+  try {
+    localStorage.setItem(ACTIONS_KEY, JSON.stringify(actions));
+  } catch {
+  }
+}
+function selKeyOf(bounds) {
+  return `${Math.round(bounds.top)}:${Math.round(bounds.bottom)}:${Math.round(bounds.left)}:${Math.round(bounds.right)}:${bounds.text.length}`;
+}
 function ReviewPanel(props) {
   const { sessionId, t, useSession, deps } = props;
   const storeRef = (0, import_react2.useRef)();
@@ -1154,6 +1226,12 @@ function ReviewPanel(props) {
   const [showList, setShowList] = (0, import_react2.useState)(false);
   const listAutoOpened = (0, import_react2.useRef)(false);
   const [now, setNow] = (0, import_react2.useState)(() => Date.now());
+  const [listQuery, setListQuery] = (0, import_react2.useState)("");
+  const [sendMode, setSendMode] = (0, import_react2.useState)(readStoredMode);
+  const [customActions, setCustomActions] = (0, import_react2.useState)(readStoredActions);
+  const [showActions, setShowActions] = (0, import_react2.useState)(false);
+  const dialogRef = (0, import_react2.useRef)(null);
+  const prevFocus = (0, import_react2.useRef)(null);
   const toastTtl = 2600;
   const needTick = running || st.refreshedAt !== void 0 && now - st.refreshedAt < toastTtl;
   (0, import_react2.useEffect)(() => {
@@ -1172,7 +1250,10 @@ function ReviewPanel(props) {
     if (selMenu === void 0 && dialog === void 0) return;
     const onDown = (event) => {
       const target = event.target;
-      if (selMenu !== void 0 && target.closest(".je-selbar") === null) setSelMenu(void 0);
+      if (selMenu !== void 0 && target.closest(".je-selbar") === null) {
+        dismissedSel.current = selKeyOf(selMenu.bounds);
+        setSelMenu(void 0);
+      }
     };
     const onKey = (event) => {
       if (event.key !== "Escape") return;
@@ -1185,6 +1266,7 @@ function ReviewPanel(props) {
         setDialog(void 0);
         window.getSelection()?.removeAllRanges();
       } else {
+        if (selMenu !== void 0) dismissedSel.current = selKeyOf(selMenu.bounds);
         setSelMenu(void 0);
       }
     };
@@ -1206,21 +1288,89 @@ function ReviewPanel(props) {
       window.removeEventListener("resize", close);
     };
   }, [selMenu]);
-  const onMouseUp = () => {
+  const dismissedSel = (0, import_react2.useRef)();
+  const buildSelMenu = () => {
     const body = bodyRef.current;
     const root = rootRef.current;
-    if (body === null || root === null) return;
+    if (body === null || root === null) return void 0;
     const bounds = selectionBounds(body);
-    if (bounds === void 0) {
-      setSelMenu(void 0);
-      return;
-    }
+    if (bounds === void 0) return void 0;
     const box = root.getBoundingClientRect();
     const below = bounds.top - box.top < 44;
     const x = (bounds.left + bounds.right) / 2 - box.left;
     const y = below ? bounds.bottom - box.top + 8 : bounds.top - box.top - 40;
-    setSelMenu({ bounds, x, y });
+    return { bounds, x, y };
   };
+  const onMouseUp = () => {
+    const sm = buildSelMenu();
+    if (sm === void 0) {
+      setSelMenu(void 0);
+      return;
+    }
+    dismissedSel.current = void 0;
+    setSelMenu(sm);
+  };
+  (0, import_react2.useEffect)(() => {
+    let timer;
+    const onSelChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const sm = buildSelMenu();
+        if (sm === void 0) {
+          setSelMenu(void 0);
+          return;
+        }
+        const key = selKeyOf(sm.bounds);
+        if (dismissedSel.current === key) return;
+        setSelMenu(sm);
+      }, 150);
+    };
+    document.addEventListener("selectionchange", onSelChange);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", onSelChange);
+    };
+  }, []);
+  const dialogOpen = dialog !== void 0;
+  (0, import_react2.useEffect)(() => {
+    if (!dialogOpen) return;
+    prevFocus.current = document.activeElement;
+    const onTab = (event) => {
+      if (event.key !== "Tab") return;
+      const dlg = dialogRef.current;
+      if (dlg === null) return;
+      const items = Array.from(dlg.querySelectorAll('button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex="0"]'));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = active === null || !dlg.contains(active);
+      if (event.shiftKey) {
+        if (active === first || outside) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || outside) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    return () => {
+      document.removeEventListener("keydown", onTab);
+      const el = prevFocus.current;
+      if (el !== null && el.isConnected) {
+        try {
+          el.focus();
+        } catch {
+        }
+      }
+    };
+  }, [dialogOpen]);
+  const shownFiles = (0, import_react2.useMemo)(() => {
+    const q = listQuery.trim().toLowerCase();
+    return q === "" ? st.files : st.files.filter((f) => f.path.toLowerCase().includes(q));
+  }, [listQuery, st.files]);
   (0, import_react2.useLayoutEffect)(() => {
     const bar = selbarRef.current;
     const root = rootRef.current;
@@ -1241,17 +1391,17 @@ function ReviewPanel(props) {
   const openDialog = (action) => {
     if (selMenu === void 0) return;
     const { quote, fromSource } = quoteFor(selMenu.bounds);
-    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: "", sending: false });
+    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: "", instruction: action.instruction, sending: false });
     setSelMenu(void 0);
   };
   const send = async () => {
     if (dialog === void 0 || dialog.sending) return;
-    const actionLabel = t(dialog.action.labelKey);
+    const actionLabel = dialog.action.label ?? t(dialog.action.labelKey);
     const copy = {
       tag: t("prompt.tag"),
       file: t("prompt.file"),
       lines: t("prompt.lines"),
-      instruction: t("prompt.instruction").replace("{action}", actionLabel),
+      instruction: (dialog.instruction ?? t("prompt.instruction")).replace("{action}", actionLabel),
       quoteStart: t("prompt.quoteStart"),
       quoteEnd: t("prompt.quoteEnd"),
       descriptionLabel: t("prompt.descriptionLabel"),
@@ -1275,7 +1425,8 @@ function ReviewPanel(props) {
         setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: t("dialog.unavailable") });
         return;
       }
-      const result = await binding.session.prompt([{ type: "text", text }], "queue");
+      const mode = sendMode === "steer" && running ? "steer" : "queue";
+      const result = await binding.session.prompt([{ type: "text", text }], mode);
       if (!result.ok) {
         setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: result.error?.message ?? t("dialog.failed") });
         return;
@@ -1378,10 +1529,73 @@ function ReviewPanel(props) {
   return /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-root", "data-je-panel": true, ref: rootRef }, /* @__PURE__ */ import_react2.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-bar" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-dot ${running ? "je-dot-run" : "je-dot-idle"}`, "aria-hidden": "true" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-status" }, running ? t("status.running") : t("status.idle")), queuedCount > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-queued", title: t("status.queued") }, "\u23F3", queuedCount), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-watch ${st.watching ? "je-watch-on" : "je-watch-off"}`, title: st.watching ? t("watch.on") : t("watch.off") }, st.watching ? "\u29BF" : "\u25CC"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     store.refreshList();
     setShowList(true);
-  }, title: t("list.title") }, "\u2630"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+  }, title: t("list.title") }, "\u2630"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+    setShowActions((v) => !v);
+    setShowList(false);
+  }, title: t("action.custom") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     recordAnchor();
     store.open(st.current);
-  }, title: t("doc.reload") }, "\u27F3")), showList && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "navigation", "aria-label": t("list.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("list.title")), st.listTruncated && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, "\xB7 ", t("list.truncated")), st.listErrors > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note", title: (st.listErrorDetails ?? []).join("\n") }, "\xB7 ", t("list.partialErrors").replace("{n}", String(st.listErrors))), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(false), "aria-label": t("list.close") }, "\u2715")), st.listStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.loading")), st.listStatus === "error" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.error"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry"))), st.listStatus === "ready" && st.files.length === 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.empty"), (st.listErrorDetails ?? []).length > 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note je-empty-detail" }, st.listErrorDetails.map((d) => /* @__PURE__ */ import_react2.default.createElement("div", { key: d }, d)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry")))), /* @__PURE__ */ import_react2.default.createElement("ul", { className: "je-files" }, st.files.map((f) => /* @__PURE__ */ import_react2.default.createElement("li", { key: f.path }, /* @__PURE__ */ import_react2.default.createElement(
+  }, title: t("doc.reload") }, "\u27F3")), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("action.editTitle") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("action.editTitle")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
+    "input",
+    {
+      className: "je-input je-action-label",
+      value: a.label,
+      placeholder: t("action.labelPlaceholder"),
+      onChange: (e) => {
+        const next = customActions.map((x) => x.id === a.id ? { ...x, label: e.target.value } : x);
+        setCustomActions(next);
+        persistActions(next);
+      }
+    }
+  ), /* @__PURE__ */ import_react2.default.createElement(
+    "input",
+    {
+      className: "je-input je-action-instr",
+      value: a.instruction,
+      placeholder: t("action.instructionPlaceholder").replace("{action}", a.label || t("action.custom")),
+      onChange: (e) => {
+        const next = customActions.map((x) => x.id === a.id ? { ...x, instruction: e.target.value } : x);
+        setCustomActions(next);
+        persistActions(next);
+      }
+    }
+  ), /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "je-btn",
+      title: t("action.remove"),
+      onClick: () => {
+        const next = customActions.filter((x) => x.id !== a.id);
+        setCustomActions(next);
+        persistActions(next);
+      }
+    },
+    "\u2715"
+  ))), /* @__PURE__ */ import_react2.default.createElement("div", null, /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "je-btn2",
+      onClick: () => {
+        const next = [...customActions, { id: `c${Date.now().toString(36)}`, label: "", instruction: "" }];
+        setCustomActions(next);
+        persistActions(next);
+      }
+    },
+    "+ ",
+    t("action.add")
+  ))), showList && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "navigation", "aria-label": t("list.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("list.title")), /* @__PURE__ */ import_react2.default.createElement(
+    "input",
+    {
+      className: "je-search",
+      type: "search",
+      value: listQuery,
+      placeholder: t("list.search"),
+      "aria-label": t("list.search"),
+      onChange: (e) => setListQuery(e.target.value)
+    }
+  ), listQuery.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, shownFiles.length, "/", st.files.length), st.listTruncated && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, "\xB7 ", t("list.truncated")), st.listErrors > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note", title: (st.listErrorDetails ?? []).join("\n") }, "\xB7 ", t("list.partialErrors").replace("{n}", String(st.listErrors))), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(false), "aria-label": t("list.close") }, "\u2715")), st.listStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.loading")), st.listStatus === "error" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.error"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry"))), st.listStatus === "ready" && st.files.length === 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.empty"), (st.listErrorDetails ?? []).length > 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note je-empty-detail" }, st.listErrorDetails.map((d) => /* @__PURE__ */ import_react2.default.createElement("div", { key: d }, d)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("list.retry")))), /* @__PURE__ */ import_react2.default.createElement("ul", { className: "je-files" }, listQuery.trim() !== "" && shownFiles.length === 0 && /* @__PURE__ */ import_react2.default.createElement("li", null, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("list.searchEmpty"))), shownFiles.map((f) => /* @__PURE__ */ import_react2.default.createElement("li", { key: f.path }, /* @__PURE__ */ import_react2.default.createElement(
     "button",
     {
       type: "button",
@@ -1394,12 +1608,12 @@ function ReviewPanel(props) {
     },
     /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-path" }, f.path),
     f.size !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-size" }, formatBytes(f.size))
-  ))))), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-crumb", title: st.current }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-path" }, st.current), st.doc !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-meta" }, st.doc.lines, " ", t("doc.lines"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-body", ref: bodyRef, onMouseUp }, st.docStatus === "none" && st.current === void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.notSelected"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.loading")), st.docStatus === "missing" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.missing"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("doc.retryLoad")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, st.docError), st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("article", { className: "je-doc" }, st.frontmatter !== void 0 && st.frontmatter.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("details", { className: "je-fm" }, /* @__PURE__ */ import_react2.default.createElement("summary", null, t("doc.frontmatter")), /* @__PURE__ */ import_react2.default.createElement("pre", null, st.frontmatter)), docEl, st.doc?.truncated === true && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("doc.truncated")))), st.refreshedAt !== void 0 && now - st.refreshedAt < toastTtl && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-toast", role: "status" }, t("status.updated"), st.changedRanges.length > 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: jumpToFirstChange }, t("status.viewChanges"))), selMenu !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-selbar", ref: selbarRef, style: { left: selMenu.x, top: selMenu.y }, role: "toolbar" }, REVIEW_ACTIONS.map((a) => /* @__PURE__ */ import_react2.default.createElement("button", { key: a.id, type: "button", className: "je-selbtn", onMouseDown: (e) => e.preventDefault(), onClick: () => openDialog(a) }, t(a.labelKey)))), dialog !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-backdrop", onMouseDown: (e) => {
+  ))))), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-crumb", title: st.current }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-path" }, st.current), st.doc !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-meta" }, st.doc.lines, " ", t("doc.lines"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-body", ref: bodyRef, onMouseUp }, st.docStatus === "none" && st.current === void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.notSelected"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.loading")), st.docStatus === "missing" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.missing"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("doc.retryLoad")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, st.docError), st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("article", { className: "je-doc" }, st.frontmatter !== void 0 && st.frontmatter.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("details", { className: "je-fm" }, /* @__PURE__ */ import_react2.default.createElement("summary", null, t("doc.frontmatter")), /* @__PURE__ */ import_react2.default.createElement("pre", null, st.frontmatter)), docEl, st.doc?.truncated === true && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("doc.truncated")))), st.refreshedAt !== void 0 && now - st.refreshedAt < toastTtl && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-toast", role: "status" }, t("status.updated"), st.changedRanges.length > 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: jumpToFirstChange }, t("status.viewChanges"))), selMenu !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-selbar", ref: selbarRef, style: { left: selMenu.x, top: selMenu.y }, role: "toolbar" }, [...REVIEW_ACTIONS, ...customActions.filter((a) => a.label.trim() !== "" && a.instruction.trim() !== "").map((a) => ({ id: a.id, labelKey: "", label: a.label, instruction: a.instruction }))].map((a) => /* @__PURE__ */ import_react2.default.createElement("button", { key: a.id, type: "button", className: "je-selbtn", onMouseDown: (e) => e.preventDefault(), onClick: () => openDialog(a) }, a.label ?? t(a.labelKey)))), dialog !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-backdrop", onMouseDown: (e) => {
     if (e.target === e.currentTarget) {
       setDialog(void 0);
       window.getSelection()?.removeAllRanges();
     }
-  } }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog", role: "dialog", "aria-modal": "true", "aria-label": t("dialog.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-head" }, t("dialog.title").replace("{action}", t(dialog.action.labelKey))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-meta" }, st.current, dialog.bounds.startLine !== void 0 ? ` \xB7 ${t("prompt.lines")} ${dialog.bounds.startLine}${dialog.bounds.endLine !== void 0 && dialog.bounds.endLine !== dialog.bounds.startLine ? `\u2013${dialog.bounds.endLine}` : ""}` : "", dialog.fromSource ? ` \xB7 ${t("dialog.sourceQuote")}` : ""), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dquote" }, dialog.quote.length > 600 ? `${dialog.quote.slice(0, 600)}\u2026` : dialog.quote), /* @__PURE__ */ import_react2.default.createElement(
+  } }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-label": t("dialog.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-head" }, t("dialog.title").replace("{action}", dialog.action.label ?? t(dialog.action.labelKey))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-meta" }, st.current, dialog.bounds.startLine !== void 0 ? ` \xB7 ${t("prompt.lines")} ${dialog.bounds.startLine}${dialog.bounds.endLine !== void 0 && dialog.bounds.endLine !== dialog.bounds.startLine ? `\u2013${dialog.bounds.endLine}` : ""}` : "", dialog.fromSource ? ` \xB7 ${t("dialog.sourceQuote")}` : ""), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dquote" }, dialog.quote.length > 600 ? `${dialog.quote.slice(0, 600)}\u2026` : dialog.quote), /* @__PURE__ */ import_react2.default.createElement(
     "textarea",
     {
       className: "je-input",
@@ -1415,7 +1629,13 @@ function ReviewPanel(props) {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !dialog.sending) void send();
       }
     }
-  ), dialog.error !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-error" }, dialog.error), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-actions" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.hint")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2", onClick: () => {
+  ), dialog.error !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-error" }, dialog.error), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-mode" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.mode")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${sendMode === "queue" ? "je-seg-on" : ""}`, onClick: () => {
+    setSendMode("queue");
+    storeMode("queue");
+  } }, t("mode.queue")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${sendMode === "steer" ? "je-seg-on" : ""}`, disabled: !running, title: running ? t("mode.steerHint") : t("mode.steerIdle"), onClick: () => {
+    setSendMode("steer");
+    storeMode("steer");
+  } }, t("mode.steer")), sendMode === "steer" && !running && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, t("mode.steerIdle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-actions" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.hint")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2", onClick: () => {
     setDialog(void 0);
     window.getSelection()?.removeAllRanges();
   } }, t("dialog.cancel")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2 je-btn2-primary", disabled: dialog.sending, onClick: () => void send() }, dialog.sending ? t("dialog.sending") : t("dialog.send"))))));

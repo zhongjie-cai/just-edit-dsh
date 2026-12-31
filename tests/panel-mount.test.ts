@@ -56,6 +56,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
 
   let Panel: ((props: any) => any) | undefined
   const prompts: string[] = []
+  const promptModes: string[] = []
   const ctx = {
     effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
     locale: { register: () => undefined, bind: () => t },
@@ -71,8 +72,9 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
     sessions: {
       binding: () => ({
         session: {
-          prompt: async (content: { type: string; text: string }[]) => {
+          prompt: async (content: { type: string; text: string }[], mode: string) => {
             prompts.push(content[0].text)
+            promptModes.push(mode)
             return { ok: true, value: { requestId: 'r1' } }
           },
         },
@@ -111,7 +113,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, flush, cleanup, act, click, setSession }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession }
 }
 
 /** Open the list and the only manuscript. */
@@ -123,6 +125,37 @@ async function openDoc(host: HTMLElement, t: (k: string) => string, flush: (n?: 
   if (fileButton === undefined) throw new Error('file button missing')
   await click(fileButton)
   await flush()
+}
+
+/** jsdom has no layout: give ranges a box so the action bar anchors. */
+function patchRects(): () => void {
+  const fakeRect = { width: 120, height: 14, top: 100, bottom: 114, left: 20, right: 140, x: 20, y: 100 }
+  const rectsMethod = Range.prototype.getClientRects
+  const rectMethod = Range.prototype.getBoundingClientRect
+  Range.prototype.getClientRects = function () { return [fakeRect] as unknown as DOMRectList }
+  Range.prototype.getBoundingClientRect = () => fakeRect as unknown as DOMRect
+  return () => {
+    Range.prototype.getClientRects = rectsMethod
+    Range.prototype.getBoundingClientRect = rectMethod
+  }
+}
+
+/** Select inside the given rendered line, raise the bar, and open the 修改 dialog. */
+async function selectAndOpenDialog(host: HTMLElement, t: (k: string) => string, click: (el: Element, type?: string) => Promise<void>, line = 3): Promise<void> {
+  const paragraph = host.querySelector(`p[data-je-s="${line}"]`)
+  const textNode = paragraph?.firstChild
+  if (paragraph === null || textNode === null) throw new Error('paragraph block not found')
+  const range = document.createRange()
+  range.setStart(textNode, 0)
+  range.setEnd(textNode, Math.min(4, String(textNode.textContent ?? '').length))
+  const sel = window.getSelection()
+  sel?.removeAllRanges()
+  sel?.addRange(range)
+  await click(host.querySelector('.je-body') as HTMLElement, 'mouseup')
+  const bar = host.querySelector('.je-selbar')
+  const modify = bar === null ? undefined : Array.from(bar.querySelectorAll('button')).find(b => b.textContent === t('action.modify'))
+  if (bar === null || modify === undefined) throw new Error('action bar or modify button missing')
+  await click(modify)
 }
 
 describe('panel mount', () => {
@@ -152,7 +185,7 @@ describe('panel mount', () => {
     Range.prototype.getBoundingClientRect = () => fakeRect as unknown as DOMRect
 
     try {
-      const { host, t, prompts, flush, cleanup, act } = await mountPanel()
+      const { host, t, prompts, promptModes, flush, cleanup, act } = await mountPanel()
       const click = async (el: Element, type = 'click'): Promise<void> => {
         await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
       }
@@ -201,6 +234,7 @@ describe('panel mount', () => {
 
       // The message the agent receives.
       expect(prompts).toHaveLength(1)
+      expect(promptModes, 'default send mode is queue').toEqual(['queue'])
       const message = prompts[0]
       expect(message).toContain(`【${t('prompt.tag')} · ${t('action.modify')}】`)
       expect(message).toContain('novel/ch01.md')
@@ -283,5 +317,129 @@ describe('panel mount', () => {
     expect(host.querySelector('.je-queued')?.textContent).toBe('⏳1')
 
     await cleanup()
+  })
+
+  it('txt manuscripts render one paragraph per source line', async () => {
+    const TXT = '第一行\n\n第二行\n第三行'
+    const remote = {
+      async list(_s: unknown, p: string) {
+        if (p === '.') return { ok: true, value: { path: '', entries: [{ name: 'plain.txt', type: 'file' as const }], truncated: false } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async read() { return { ok: true, value: { absolutePath: '/w/plain.txt', version: 'v1', offset: 1, text: TXT, lines: TXT.split('\n').length, eof: true } } },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _p: string, signal?: AbortSignal) {
+        return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
+      },
+    }
+    const { host, t, flush, cleanup, click } = await mountPanel(remote as never)
+    const listButton = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listButton)
+    const fileButton = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes('plain.txt'))!
+    await click(fileButton)
+    await flush()
+    const paras = host.querySelectorAll('article p[data-je-s]')
+    expect(paras.length, 'one block per non-blank line').toBe(3)
+    expect(host.querySelector('p[data-je-s="4"]')?.textContent).toBe('第三行')
+    await cleanup()
+  })
+
+  it('steer mode: enabled only while running; sending uses mode steer and persists the choice', async () => {
+    const undo = patchRects()
+    try {
+      const { host, t, promptModes, flush, cleanup, act, click, setSession } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      await selectAndOpenDialog(host, t, click)
+
+      // Idle: the steer segment is disabled.
+      const steerIdle = Array.from(host.querySelectorAll('.je-seg')).find(b => b.textContent === t('mode.steer')) as HTMLButtonElement
+      expect(steerIdle.disabled, 'steer disabled while idle').toBe(true)
+
+      // The agent starts running; steer becomes available and is selected.
+      // (The fake useSession is not subscription-driven: a panel state change
+      // — opening the list — forces the re-render that re-reads the snapshot.)
+      setSession({ running: true, pendingSubmissions: [] })
+      const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+      await click(listBtn)
+      await flush(2)
+      const steer = Array.from(host.querySelectorAll('.je-seg')).find(b => b.textContent === t('mode.steer')) as HTMLButtonElement
+      expect(steer.disabled).toBe(false)
+      await click(steer)
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))!
+      await click(send)
+      await flush(3)
+      expect(promptModes).toEqual(['steer'])
+      expect(localStorage.getItem('just-edit-review:mode')).toBe('steer')
+      await cleanup()
+    } finally {
+      undo()
+    }
+  })
+
+  it('list search filters files and shows a match counter', async () => {
+    const { host, t, flush, cleanup, click, act } = await mountPanel()
+    const listButton = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listButton)
+    const search = host.querySelector('.je-search') as HTMLInputElement
+    expect(search, 'search input in the list head').toBeTruthy()
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      setValue?.call(search, 'ch01')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush(2)
+    const rows = Array.from(host.querySelectorAll('.je-files .je-file')).map(b => b.textContent)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toContain('novel/ch01.md')
+    expect(host.textContent).toContain('1/2')
+    await cleanup()
+  })
+
+  it('Tab cycles focus inside the request dialog (focus trap)', async () => {
+    const undo = patchRects()
+    try {
+      const { host, t, flush, cleanup, act, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      await selectAndOpenDialog(host, t, click)
+      const dialog = host.querySelector('.je-dialog')
+      if (dialog === null) throw new Error('dialog not open')
+      const focusables = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex="0"]'))
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      await act(async () => { last.focus() })
+      await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })) })
+      expect(document.activeElement, 'Tab from the last control wraps to the first').toBe(first)
+      await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })) })
+      expect(document.activeElement, 'Shift+Tab from the first control wraps to the last').toBe(last)
+      await cleanup()
+    } finally {
+      undo()
+    }
+  })
+
+  it('selectionchange (keyboard selection) raises the action bar', async () => {
+    const undo = patchRects()
+    try {
+      const { host, t, flush, cleanup, act, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      const textNode = paragraph?.firstChild
+      if (paragraph === null || textNode === null) throw new Error('paragraph not found')
+      const range = document.createRange()
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, 4)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      await act(async () => {
+        document.dispatchEvent(new Event('selectionchange'))
+        await new Promise(resolve => setTimeout(resolve, 220))
+      })
+      expect(host.querySelector('.je-selbar'), 'bar appears without any mouse-up').toBeTruthy()
+      await cleanup()
+    } finally {
+      undo()
+    }
   })
 })

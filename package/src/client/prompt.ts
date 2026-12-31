@@ -6,9 +6,12 @@
 
 /** One review action offered on the selection bar. */
 export interface ReviewAction {
-  id: 'modify' | 'adjust' | 'delete'
+  /** Built-ins use 'modify' | 'adjust' | 'delete'; custom actions get generated ids. */
+  id: string
   /** Locale key for the action label. */
   labelKey: string
+  /** Direct label for user-defined actions (wins over `labelKey`). */
+  label?: string
 }
 
 export const REVIEW_ACTIONS: ReviewAction[] = [
@@ -36,7 +39,8 @@ export interface RequestInput {
     quoteEnd: string
     descriptionLabel: string
     emptyDescription: string
-    constraints: Record<ReviewAction['id'], string>
+    /** Per-action closing constraints; unknown ids (custom actions) fall back to `adjust`. */
+    constraints: Record<string, string>
   }
 }
 
@@ -61,6 +65,6 @@ export function buildReviewMessage(input: RequestInput): string {
     '',
     `${input.copy.descriptionLabel}：${description}`,
     '',
-    input.copy.constraints[input.action.id],
+    input.copy.constraints[input.action.id] ?? input.copy.constraints.adjust,
   ].join('\n')
 }
