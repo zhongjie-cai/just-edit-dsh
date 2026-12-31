@@ -15,10 +15,15 @@
 - [设计文档](docs/DESIGN.md)（架构、宿主接口、消息模板、dsh-go 兼容矩阵）
 - [开发计划与里程碑](docs/PLAN.md)
 
-## 安装（本地目录）
+## 安装
 
-DSH 内：Plugins → Add plugin → 选择 `package/` 目录；或由 agent 执行 `install_bundle` 安装 `package/`。
-安装即生效（HMR），刷新 Web GUI 后在右侧栏出现「稿件审阅」。
+官方路径：DSH 插件管理中安装本目录（或 npm 包）。**Windows 注意**：本机若对联接点（junction/symlink）有重解析点信任限制，`install_bundle` 直接指向目录会失败；此时用 tgz 方式：
+
+```bash
+cd package && npm pack          # 生成 local-just-edit-review-<ver>.tgz
+```
+
+然后把该 tgz 交给插件管理 `install_bundle`（或 Plugins → Add plugin）。安装启用后（Client HMR 或刷新页面），右侧栏引导页出现「稿件审阅」卡片。
 
 ## 开发
 
@@ -29,8 +34,15 @@ npm run watch       # 开发期监听
 npm test            # 渲染器/diff/模板单测
 ```
 
-改动 `package/src` 后：`npm run build`，然后在插件管理中对该行 `set_plugin enabled:true` 触发重组，Client 模块经 HMR 到达打开的页面。
+改动 `package/src` 后的完整回路（tgz 安装形态下）：
+
+```bash
+node build.mjs      # 或 npm run build
+node sync.mjs       # 把运行时文件刷进 %USERPROFILE%\.dsh\profiles\web\node_modules\@local\just-edit-review
+```
+
+再在插件管理中对该插件 `set_plugin enabled:false` → `enabled:true`（触发重组），Client 模块经 HMR 到达打开的页面；未打开页面则下次加载生效。
 
 ## 状态
 
-开发中：按 [PLAN.md](docs/PLAN.md) 的 M0–M5 推进。
+M0–M4 已实现（列举/渲染/选区动作/发送/实时跟进/闪烁/i18n，20 项单测）；M5 文档与页面走查进行中。
