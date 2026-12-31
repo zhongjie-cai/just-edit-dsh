@@ -1,8 +1,9 @@
 /**
- * Mount test: render the real panel (via apply's registered component) in
- * jsdom against a scripted workspaceFiles remote, walking the primary flow:
- * guide-open list → pick a manuscript → rendered document + status widgets.
- * Deepens the activation smoke from "registrations happen" to "the UI works".
+ * Mount tests: render the real panel (via apply's registered component) in
+ * jsdom against a scripted workspaceFiles remote.
+ * 1. Primary flow: list → pick a manuscript → rendered document + status.
+ * 2. Core loop: programmatic text selection → action bar → dialog → the
+ *    exact message delivered to session.prompt (source quote + template).
  */
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -46,69 +47,169 @@ function makeRemote() {
   }
 }
 
+/** Mount the registered panel; returns handles for driving and cleanup. */
+async function mountPanel() {
+  const { zh } = await import('../package/src/client/locales.ts')
+  const { apply } = await import('../package/src/client/index.ts')
+  const t = (k: string) => zh[k] ?? k
+
+  let Panel: ((props: any) => any) | undefined
+  const prompts: string[] = []
+  const ctx = {
+    effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
+    locale: { register: () => undefined, bind: () => t },
+    sidebarRightTabs: { register: () => () => undefined },
+    slots: {
+      inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
+      register: (options: any, component: any) => {
+        if (options.name === 'sidebar.right.pane.tab') Panel = component
+        return () => undefined
+      },
+    },
+    remote: { workspaceFiles: makeRemote() },
+    sessions: {
+      binding: () => ({
+        session: {
+          prompt: async (content: { type: string; text: string }[]) => {
+            prompts.push(content[0].text)
+            return { ok: true, value: { requestId: 'r1' } }
+          },
+        },
+      }),
+    },
+  }
+  apply(ctx)
+  if (Panel === undefined) throw new Error('panel component was not registered')
+
+  const { createRoot } = await import('react-dom/client')
+  const { act } = await import('react')
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  const useSession = () => ({ running: false, pendingSubmissions: [] })
+  const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
+
+  await act(async () => {
+    root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, deps }))
+  })
+  const flush = async (n = 12): Promise<void> => {
+    for (let i = 0; i < n; i++) await act(async () => { await Promise.resolve() })
+  }
+  await flush()
+
+  const cleanup = async (): Promise<void> => {
+    await act(async () => { root.unmount() })
+    host.remove()
+  }
+  const click = async (el: Element, type = 'click'): Promise<void> => {
+    await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
+  }
+  return { host, t, prompts, flush, cleanup, act, click }
+}
+
+/** Open the list and the only manuscript. */
+async function openDoc(host: HTMLElement, t: (k: string) => string, flush: (n?: number) => Promise<void>, click: (el: Element, type?: string) => Promise<void>): Promise<void> {
+  const listButton = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))
+  if (listButton === undefined) throw new Error('list button missing')
+  await click(listButton)
+  const fileButton = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes('novel/ch01.md'))
+  if (fileButton === undefined) throw new Error('file button missing')
+  await click(fileButton)
+  await flush()
+}
+
 describe('panel mount', () => {
   it('lists, opens, and renders a manuscript with status widgets', async () => {
-    const { zh } = await import('../package/src/client/locales.ts')
-    const { apply } = await import('../package/src/client/index.ts')
-    const t = (k: string) => zh[k] ?? k
-
-    let Panel: ((props: any) => any) | undefined
-    const ctx = {
-      effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
-      locale: { register: () => undefined, bind: () => t },
-      sidebarRightTabs: { register: () => () => undefined },
-      slots: {
-        inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
-        register: (options: any, component: any) => {
-          if (options.name === 'sidebar.right.pane.tab') Panel = component
-          return () => undefined
-        },
-      },
-      remote: { workspaceFiles: makeRemote() },
-      sessions: { binding: () => ({ session: { prompt: async () => ({ ok: true, value: { requestId: 'r1' } }) } }) },
-    }
-    apply(ctx)
-    if (Panel === undefined) throw new Error('panel component was not registered')
-
-    const { createRoot } = await import('react-dom/client')
-    const { act } = await import('react')
-    const host = document.createElement('div')
-    document.body.appendChild(host)
-    const root = createRoot(host)
-
-    const useSession = () => ({ running: false, pendingSubmissions: [] })
-    const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
-
-    await act(async () => {
-      root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, deps }))
-    })
-    // Flush the recursive listing and the document-less initial state.
-    for (let i = 0; i < 12; i++) await act(async () => { await Promise.resolve() })
-
+    const { host, t, flush, cleanup, click } = await mountPanel()
     expect(host.textContent).toContain(t('status.idle'))
     expect(host.textContent).toContain(t('doc.notSelected'))
 
-    // Open the manuscript list, then the only manuscript.
-    const listButton = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))
-    if (listButton === undefined) throw new Error('list button missing')
-    await act(async () => { listButton.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    expect(host.textContent).toContain('novel/ch01.md')
-    expect(host.textContent).not.toContain('notes.txt')
+    await openDoc(host, t, flush, click)
 
-    const fileButton = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes('novel/ch01.md'))
-    if (fileButton === undefined) throw new Error('file button missing')
-    await act(async () => { fileButton.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    for (let i = 0; i < 12; i++) await act(async () => { await Promise.resolve() })
-
-    // The rendered document: heading + paragraph from the markdown pipeline.
     expect(host.querySelector('h1')?.textContent).toBe('第一章')
     expect(host.textContent).toContain('他缓缓站起身。')
     expect(host.textContent).toContain('第二段文字。')
-    // Breadcrumb, line meta, and the watch indicator.
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
     expect(host.querySelector('.je-watch-on')).toBeTruthy()
+    expect(host.textContent).not.toContain('notes.txt')
 
-    await act(async () => { root.unmount() })
-    host.remove()
+    await cleanup()
+  })
+
+  it('selection → action bar → dialog → sends the templated message with the source quote', async () => {
+    // jsdom has no layout: give ranges a box so the action bar anchors.
+    const fakeRect = { width: 120, height: 14, top: 100, bottom: 114, left: 20, right: 140, x: 20, y: 100 }
+    const rectsMethod = Range.prototype.getClientRects
+    const rectMethod = Range.prototype.getBoundingClientRect
+    Range.prototype.getClientRects = function () { return [fakeRect] as unknown as DOMRectList }
+    Range.prototype.getBoundingClientRect = () => fakeRect as unknown as DOMRect
+
+    try {
+      const { host, t, prompts, flush, cleanup, act } = await mountPanel()
+      const click = async (el: Element, type = 'click'): Promise<void> => {
+        await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
+      }
+      await openDoc(host, t, flush, click)
+
+      // Select "他缓缓站起身。" inside the rendered paragraph.
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      if (paragraph === null) throw new Error('paragraph block not found')
+      const textNode = paragraph.firstChild
+      if (textNode === null) throw new Error('paragraph text node missing')
+      const range = document.createRange()
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, '他缓缓站起身。'.length)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+
+      // Drag-end inside the body raises the action bar.
+      const body = host.querySelector('.je-body') as HTMLElement
+      await click(body, 'mouseup')
+      const bar = host.querySelector('.je-selbar')
+      expect(bar, 'action bar shows after selection').toBeTruthy()
+
+      const modify = Array.from(bar!.querySelectorAll('button')).find(b => b.textContent === t('action.modify'))
+      if (modify === undefined) throw new Error('modify action missing')
+      await click(modify)
+
+      // Dialog: action title, file+line meta, and the Markdown SOURCE quote.
+      expect(host.textContent).toContain(t('dialog.title').replace('{action}', t('action.modify')))
+      expect(host.textContent).toContain('novel/ch01.md')
+      const quote = host.querySelector('.je-dquote')?.textContent
+      expect(quote).toBe('他缓缓站起身。')
+
+      // Type a description into the controlled textarea, then send.
+      const textarea = host.querySelector('textarea') as HTMLTextAreaElement
+      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+      await act(async () => {
+        setValue?.call(textarea, '让节奏更紧凑')
+        textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))
+      if (send === undefined) throw new Error('send button missing')
+      await click(send)
+      await flush(3)
+
+      // The message the agent receives.
+      expect(prompts).toHaveLength(1)
+      const message = prompts[0]
+      expect(message).toContain(`【${t('prompt.tag')} · ${t('action.modify')}】`)
+      expect(message).toContain('novel/ch01.md')
+      expect(message).toContain(t('prompt.quoteStart'))
+      expect(message).toContain('他缓缓站起身。')
+      expect(message).toContain(t('prompt.quoteEnd'))
+      expect(message).toContain(`${t('prompt.descriptionLabel')}：让节奏更紧凑`)
+      expect(message).toContain(t('prompt.constraint.modify'))
+
+      // Dialog closed after success.
+      expect(host.querySelector('.je-dquote')).toBeNull()
+
+      await cleanup()
+    } finally {
+      Range.prototype.getClientRects = rectsMethod
+      Range.prototype.getBoundingClientRect = rectMethod
+    }
   })
 })
