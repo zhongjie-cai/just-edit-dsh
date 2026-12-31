@@ -84,6 +84,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const prompts: string[] = []
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
+  const openedResources: string[] = []
   const menuContribs: any[] = []
   const slotEntries: Array<{ options: any; component: any }> = []
   let nav: { revision: number; params?: unknown; address?: string } = { revision: 0 }
@@ -97,6 +98,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     },
     sidebarRight: {
       openTab: (kind: string, options?: { params?: unknown }) => { openedTabs.push({ kind, params: options?.params }) },
+      openResource: (address: string) => { openedResources.push(address) },
     },
     contextMenus: {
       register: (contribution: any) => { menuContribs.push(contribution); return () => undefined },
@@ -159,7 +161,11 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   // Fake of the slot-owned tab-info hook (same contract posture as useSession).
   const useTabInfo = () => ({ tab: { navigation: nav } })
   const setNav = (n: { revision: number; params?: unknown; address?: string }): void => { nav = n }
-  const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
+  const deps = {
+    remote: ctx.remote.workspaceFiles,
+    sessions: ctx.sessions,
+    openResource: (address: string) => { openedResources.push(address) },
+  }
 
   await act(async () => {
     root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, useTabInfo, deps }))
@@ -181,7 +187,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef, menuContribs, slotEntries }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef, menuContribs, slotEntries, openedResources }
 }
 
 /** Open the list and the only manuscript. */
@@ -711,6 +717,51 @@ describe('panel mount', () => {
     const fileCalls = seen.filter(l => l.path.endsWith('ch01.md'))
     expect(fileCalls.length, 'the document was read').toBeGreaterThan(0)
     expect(fileCalls.every(l => l.hostId === 'exec1'), 'every file call named the execution host').toBe(true)
+    await cleanup()
+  })
+
+  it('follows a relative file link inside a manuscript and hands other types to the Sidebar', async () => {
+    const TEXT = '# 第一章\n\n见 [下一章](ch02.md) 与 [设计图](../design/spec.md)。\n'
+    const TEXT2 = '# 第二章\n\n回到 [截图](shot.png)。\n'
+    const remote = {
+      async list(_s: unknown, location: { path: string }) {
+        if (location.path === '/w') return { ok: true, value: { path: '', entries: [{ name: 'novel', type: 'directory' as const }], truncated: false } }
+        if (location.path === '/w/novel') return { ok: true, value: { path: 'novel', entries: [{ name: 'ch01.md', type: 'file' as const }, { name: 'ch02.md', type: 'file' as const }], truncated: false } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async read(_s: unknown, location: { path: string }) {
+        if (location.path === '/w/novel/ch01.md') return { ok: true, value: { absolutePath: location.path, version: 'v1', offset: 1, text: TEXT, lines: TEXT.split('\n').length, eof: true } }
+        if (location.path === '/w/novel/ch02.md') return { ok: true, value: { absolutePath: location.path, version: 'v1', offset: 1, text: TEXT2, lines: TEXT2.split('\n').length, eof: true } }
+        if (location.path === '/w/design/spec.md') return { ok: true, value: { absolutePath: location.path, version: 'v1', offset: 1, text: '# 设计\n\n规格。\n', lines: 3, eof: true } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _l: { path: string }, signal?: AbortSignal) {
+        return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
+      },
+    }
+    const { host, t, flush, cleanup, click, openedResources } = await mountPanel(remote as never)
+    await openDoc(host, t, flush, click)
+
+    // The link is a real affordance naming the resolved absolute target,
+    // relative to the linking document (ch02.md) and via `..` (../design/spec.md).
+    const next = host.querySelector('a.je-a-file[data-je-href="/w/novel/ch02.md"]')
+    expect(next, 'a relative link must be followable, not just styled').toBeTruthy()
+    expect(host.querySelector('a.je-a-file[data-je-href="/w/design/spec.md"]'), '../ resolves from the document').toBeTruthy()
+
+    // Clicking switches the panel, tracked by its workspace-relative identity.
+    await click(next!)
+    await flush()
+    expect(host.querySelector('h1')?.textContent).toBe('第二章')
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch02.md')
+
+    // A non-manuscript target hands a resource address to the right Sidebar.
+    // The absolute path keeps its leading separator (an empty first segment),
+    // which `parseFileResource` reads back as an absolute path.
+    const shot = host.querySelector('a.je-a-file[data-je-href="/w/novel/shot.png"]')!
+    await click(shot)
+    expect(openedResources).toEqual(['dsh-resource://file/session/s1//w/novel/shot.png'])
     await cleanup()
   })
 

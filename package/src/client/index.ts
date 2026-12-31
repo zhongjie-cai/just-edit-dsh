@@ -53,35 +53,39 @@ export function apply(ctx: any): void {
   // Panel dependencies: stable per plugin activation. The slot framework adds
   // `sessionId`, `useSession`, and `t` to every session-scope tab component.
   // The boundary turns any panel crash into a readable card, not a blank pane.
-  const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions }
+  // `sidebarRight` is read once, defensively: the Cordis context throws an
+  // AccessError for a service this plugin cannot see, and that must not abort
+  // the whole activation — the panel and review card still register, and the
+  // card falls back to the plain editor open.
+  let sidebarRight: any
+  try { sidebarRight = (ctx as any).sidebarRight } catch { sidebarRight = undefined }
+  const deps = {
+    remote: ctx.remote.workspaceFiles,
+    sessions: ctx.sessions,
+    // In-manuscript links to non-manuscript files (images, code, PDFs) hand
+    // their resource address to the Sidebar; the claim bands decide the tab.
+    openResource: typeof sidebarRight?.openResource === 'function'
+      ? (address: string) => { try { sidebarRight.openResource(address) } catch { /* the Sidebar declined the address */ } }
+      : undefined,
+  }
   const Panel = (props: any) => createElement(
     PanelBoundary, { t },
     createElement(ReviewPanel, { ...props, deps }),
   )
 
-  // Cross-opener for the chat card: the right-Sidebar navigation face can open
-  // this tab's page kind with navigation params, which the panel turns into
-  // "open this manuscript, reveal this line". It is declared in `inject` (it
-  // ships with `sidebarRightTabs`, which we already require). The read is still
-  // wrapped defensively: the Cordis context throws an AccessError if a host
-  // somehow lacks it, and that must not abort the whole activation — the panel
-  // and review card still register and the card falls back to the editor.
+  // Cross-opener for the chat card and in-message chip: the right-Sidebar
+  // navigation face opens this tab's page kind with navigation params, which
+  // the panel turns into "open this manuscript, reveal this line".
   let openReviewTab: ((params: { file: string; line?: number; end?: number; hostId?: string }) => boolean) | undefined
-  try {
-    const sidebarRight: any = (ctx as any).sidebarRight
-    if (typeof sidebarRight?.openTab === 'function') {
-      openReviewTab = (params) => {
-        try {
-          sidebarRight.openTab(REVIEW_KIND, { params })
-          return true
-        } catch {
-          return false
-        }
+  if (typeof sidebarRight?.openTab === 'function') {
+    openReviewTab = (params) => {
+      try {
+        sidebarRight.openTab(REVIEW_KIND, { params })
+        return true
+      } catch {
+        return false
       }
     }
-  } catch {
-    // Right Sidebar absent despite the inject list; the review card falls back
-    // to the generic editor open.
   }
   // Hand the opener to the module bridge so the keyed in-message chip (which
   // the slot framework renders with only its node) can jump too.

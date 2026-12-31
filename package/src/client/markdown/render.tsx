@@ -12,6 +12,12 @@ export interface MdRenderOptions {
   resolveImage?: (url: string) => string | undefined
   /** Block start lines touched by the latest refresh; rendered with a flash class. */
   changedStarts?: Set<number>
+  /**
+   * Resolve a non-external link (a workspace file) into something the reader
+   * can actually follow: a tooltip naming the target and the navigation to
+   * run. Undefined leaves the link as marked text with no affordance.
+   */
+  resolveLink?: (url: string) => { title: string; open: () => void } | undefined
 }
 
 /**
@@ -108,9 +114,25 @@ function renderInline(nodes: InlineNode[], opts: MdRenderOptions): ReactNode[] {
         const cls = classifyUrl(node.url)
         if (cls === 'external') {
           out.push(React.createElement('a', { key: i, className: 'je-a', href: node.url, target: '_blank', rel: 'noopener noreferrer' }, ...renderInline(node.children, opts)))
+        } else if (opts.resolveLink !== undefined) {
+          const target = opts.resolveLink(node.url)
+          if (target !== undefined) {
+            // An in-app navigation, not a document URL: no `href` (the SPA must
+            // not be taken over), so the target is exposed as a tooltip and a
+            // data attribute while the click routes through the panel.
+            out.push(React.createElement('a', {
+              key: i,
+              className: 'je-a je-a-file',
+              title: target.title,
+              'data-je-href': target.title,
+              onClick: (event: React.MouseEvent) => { event.preventDefault(); target.open() },
+            }, ...renderInline(node.children, opts)))
+            break
+          }
+          out.push(React.createElement('span', { key: i, className: 'je-ref', title: node.url }, ...renderInline(node.children, opts)))
         } else {
-          // Manuscript-internal links stay as marked text in v1 (no cross-file jump yet).
-          out.push(React.createElement('span', { key: i, className: 'je-ref' }, ...renderInline(node.children, opts)))
+          // No resolver (an isolated render): keep the text marked, nothing to follow.
+          out.push(React.createElement('span', { key: i, className: 'je-ref', title: node.url }, ...renderInline(node.children, opts)))
         }
         break
       }

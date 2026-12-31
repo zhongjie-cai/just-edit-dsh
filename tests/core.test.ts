@@ -3,7 +3,7 @@ import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress } from '../package/src/client/fs.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -278,5 +278,27 @@ describe('file-resource address handling', () => {
     expect(absoluteUnder(undefined, '/w/a.md')).toBe('/w/a.md')
     // No root: a relative path passes through (legacy tolerance).
     expect(absoluteUnder(undefined, 'novel/ch01.md')).toBe('novel/ch01.md')
+  })
+  it('round-trips an address it builds itself', () => {
+    const address = fileAddress('s1', '/w/novel/shot.png', 'exec1')
+    expect(parseFileResource(address)).toEqual({ sessionId: 's1', path: '/w/novel/shot.png', hostId: 'exec1' })
+    // Windows separators normalize to `/` in the address; `absoluteUnder` and
+    // the Host both accept that form.
+    expect(parseFileResource(fileAddress('s1', 'D:\\w\\ch01.md'))?.path).toBe('D:/w/ch01.md')
+  })
+  it('resolves a document link the way the file system would', () => {
+    // Relative to the linking document.
+    expect(resolveDocLink('/w/novel/ch01.md', 'ch02.md')).toBe('/w/novel/ch02.md')
+    expect(resolveDocLink('/w/novel/ch01.md', '../design/spec.md')).toBe('/w/design/spec.md')
+    expect(resolveDocLink('/w/novel/sub/ch01.md', './a.md')).toBe('/w/novel/sub/a.md')
+    // Repository-root convention: `/` resolves against the workspace root.
+    expect(resolveDocLink('/w/novel/ch01.md', '/README.md', '/w')).toBe('/w/README.md')
+    // Fragments, queries, and encodings are handled.
+    expect(resolveDocLink('/w/a.md', 'b.md#sec')).toBe('/w/b.md')
+    expect(resolveDocLink('/w/a.md', 'my%20file.md')).toBe('/w/my file.md')
+    // A Windows document path keeps its separators.
+    expect(resolveDocLink('D:\\w\\novel\\ch01.md', 'ch02.md')).toBe('D:\\w\\novel\\ch02.md')
+    // Nothing usable remains after stripping the fragment.
+    expect(resolveDocLink('/w/a.md', '#top')).toBeUndefined()
   })
 })

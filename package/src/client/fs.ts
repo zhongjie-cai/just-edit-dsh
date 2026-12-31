@@ -145,6 +145,48 @@ export function locationOf(workspace: WorkspaceRef | undefined, path: string, ho
 }
 
 /**
+ * Resolve a Markdown link target to an absolute file path the way the file
+ * system would from the linking document: a relative target resolves against
+ * the document's directory, a leading `/` against the workspace root (the
+ * repository-relative convention common in prose), and `.`/`..` segments
+ * collapse. A link's fragment and query (`ch02.md#sec`) are dropped.
+ * @returns the absolute path, or undefined when nothing usable remains.
+ */
+export function resolveDocLink(docAbsolutePath: string, url: string, root?: string): string | undefined {
+  if (typeof url !== 'string') return undefined
+  const bare = url.split('#')[0].split('?')[0].trim()
+  if (bare === '') return undefined
+  let decoded = bare
+  try { decoded = decodeURIComponent(bare) } catch { /* keep the raw text */ }
+  const sep = docAbsolutePath.includes('\\') && !docAbsolutePath.includes('/') ? '\\' : '/'
+  const base = decoded.startsWith('/')
+    ? (root ?? '/')
+    : (docAbsolutePath.split(/[\\/]/).slice(0, -1).join(sep) || sep)
+  const joined = `${base}${sep}${decoded.replace(/^\/+/, '')}`
+  const parts: string[] = []
+  for (const segment of joined.split(/[\\/]+/)) {
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') { parts.pop(); continue }
+    parts.push(segment)
+  }
+  const rebuilt = `${joined.startsWith('/') ? sep : ''}${parts.join(sep)}`
+  return rebuilt === '' || rebuilt === sep ? undefined : rebuilt
+}
+
+/**
+ * Build the resource address the right Sidebar routes to a tab type, mirroring
+ * the product's own shape: `dsh-resource://file/session/<id>/<absolute path>`
+ * with each segment percent-encoded, plus `?host=<hostId>` for a Session whose
+ * tool calls run on a remote execution host. Manuscript addresses come back
+ * through {@link parseFileResource}.
+ */
+export function fileAddress(sessionId: unknown, absolutePath: string, hostId?: string): string {
+  const encoded = absolutePath.split(/[\\/]/).map(segment => encodeURIComponent(segment)).join('/')
+  const query = hostId === undefined || hostId === '' ? '' : `?host=${encodeURIComponent(hostId)}`
+  return `${FILE_RESOURCE_PREFIX}${encodeURIComponent(String(sessionId))}/${encoded}${query}`
+}
+
+/**
  * Turn a file-resource address path into a workspace-relative path. The chat
  * layer resolves a link to an absolute path (e.g. `/D:/repo/README.md`) before
  * building the address, while the panel tracks manuscripts by their

@@ -262,6 +262,13 @@
   border-bottom: 1px dashed currentColor;
 }
 
+/* A workspace-file link the reader can actually follow (the target is in the
+   tooltip; there is no href because the navigation is in-app). */
+.je-a-file {
+  cursor: pointer;
+  border-bottom: 1px dashed currentColor;
+}
+
 .je-img {
   max-width: 100%;
 }

@@ -8,13 +8,15 @@ import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
-import { parseFileResource, relativizePath, sessionWorkspace } from './fs.ts'
+import { fileAddress, isManuscriptPath, parseFileResource, relativizePath, resolveDocLink, sessionWorkspace } from './fs.ts'
 import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
 export interface PanelDeps {
   remote: unknown
   sessions: { binding(id: unknown): { session: { prompt(content: { type: string; text: string }[], mode: 'queue' | 'steer', signal?: AbortSignal): Promise<{ ok: boolean; error?: { message: string } }> } } | undefined }
+  /** Open a resource address in the right Sidebar (non-manuscript link targets). */
+  openResource?: (address: string) => void
 }
 
 /** One open selection-menu occurrence, in panel-root-local coordinates. */
@@ -167,6 +169,29 @@ export function ReviewPanel(props: any): React.ReactNode {
     }
     return undefined
   }, [st.doc, deps, sessionId])
+
+  // Manuscript-internal links become followable: a relative target resolves
+  // against the linking document, a leading `/` against the workspace root.
+  // A manuscript opens right here (keeping the panel's relative identity);
+  // anything else hands the resource address to the right Sidebar, where the
+  // built-in preview (or this panel, when it is claiming files) takes it.
+  const resolveLink = useCallback((url: string): { title: string; open: () => void } | undefined => {
+    const doc = st.doc
+    if (doc === undefined || url.startsWith('#')) return undefined
+    const workspace = sessionWorkspace(deps.sessions, sessionId)
+    const target = resolveDocLink(doc.absolutePath, url, workspace?.root)
+    if (target === undefined) return undefined
+    const hostId = workspace?.hostId
+    return {
+      title: target,
+      open: () => {
+        if (isManuscriptPath(target)) {
+          const rel = relativizePath(workspace?.root, target)
+          store.open(rel === '' ? target : rel, hostId === undefined ? undefined : { hostId })
+        } else deps.openResource?.(fileAddress(sessionId, target, hostId))
+      },
+    }
+  }, [st.doc, deps, sessionId, store])
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
@@ -499,8 +524,8 @@ export function ReviewPanel(props: any): React.ReactNode {
 
   // Render the document memoized: status ticks must not re-render long books.
   const docEl = useMemo(
-    () => renderBlocks(st.blocks, { changedStarts, resolveImage }),
-    [st.blocks, changedStarts, resolveImage, imgTick],
+    () => renderBlocks(st.blocks, { changedStarts, resolveImage, resolveLink }),
+    [st.blocks, changedStarts, resolveImage, resolveLink, imgTick],
   )
 
   const recordAnchor = useCallback((): void => {
