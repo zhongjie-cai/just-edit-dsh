@@ -81,7 +81,7 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 
 | 形式 | 做法 | 状态 |
 |---|---|---|
-| **tarball（默认）** | 在 `package/` 下 `npm pack` → `package/zhongjie-cai-just-edit-review-<ver>.tgz`；插件页"添加插件"或 `install_bundle` 按 `file:` 安装 | 已在用；无外部依赖，升级换包 |
+| **tarball（默认）** | 在 `package/` 下 `npm pack` → `package/zhongjie-cai-just-edit-review-<ver>.tgz`；插件页"添加插件"或 `install_bundle` 按 `file:` 安装 | 已在用；无外部依赖，升级换包。注意 `.gitignore` 排除 `*.tgz`（**仓库里没有 tarball**）：要发给别人就从 GitHub Release 的附件取，或自己 `npm pack` |
 | npm 发布 | 元数据就绪（`license: MIT`、`repository`、`publishConfig.access: "public"`、`package/README.md`）；名字实测未被占用（`npm view @zhongjie-cai/just-edit-review` → 404）。发布走 GitHub Actions 的 **Release** workflow（选 patch/minor/major，CHANGELOG 必须已有该节；见仓库 README「发布」），或本地 `cd package && npm publish`。装侧：`install_bundle` 按 `@zhongjie-cai/just-edit-review@<ver>` | CI 已写好，**尚未运行**（需先配 `NPM_TOKEN` 与 npm 用户名/org） |
 | 插件索引（实验性） | 启用 `@deepseek-ai/dsh-experimental-plugin-market-bundle`，把 bundle 加进自建索引 | 依赖实验性 bundle，需要发布渠道 |
 
