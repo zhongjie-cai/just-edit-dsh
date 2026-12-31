@@ -56,6 +56,39 @@ function uniqueSlug(seen: Map<string, number>, text: string): string {
   return `${base}-${count + 1}`
 }
 
+/** One anchorable heading: its (de-duplicated) slug, its text, and its ordinal. */
+export interface HeadingAnchor {
+  slug: string
+  text: string
+  /** 1-based position among the headings the renderer emits, in document order. */
+  index: number
+}
+
+/**
+ * The anchor table for a document, walking blocks in exactly the order the
+ * renderer emits headings (headings, then blockquote children, then list item
+ * content) and applying the same repeat-suffix counter. The panel resolves
+ * `#anchor` links against this and reveals the heading by ordinal, so a link
+ * to a repeated heading (`#第二节-1`) lands on the right one.
+ */
+export function headingAnchors(blocks: readonly MdBlock[]): HeadingAnchor[] {
+  const seen = new Map<string, number>()
+  const out: HeadingAnchor[] = []
+  const walk = (list: readonly MdBlock[]): void => {
+    for (const block of list) {
+      if (block.kind === 'heading') {
+        out.push({ slug: uniqueSlug(seen, block.text), text: block.text, index: out.length + 1 })
+      } else if (block.kind === 'quote') {
+        walk(block.children)
+      } else if (block.kind === 'list') {
+        for (const item of block.items) walk(item.content)
+      }
+    }
+  }
+  walk(blocks)
+  return out
+}
+
 function renderWithSlugs(blocks: MdBlock[], opts: MdRenderOptions, seen: Map<string, number>): ReactNode {
   return blocks.map((block, index) => renderBlock(block, index, opts, seen))
 }
@@ -95,13 +128,13 @@ function renderBlock(block: MdBlock, key: number, opts: MdRenderOptions, seen: M
     case 'quote':
       return React.createElement('blockquote', { key, className: 'je-bq', ...blockProps(block, opts) }, renderWithSlugs(block.children, opts, seen))
     case 'list':
-      return renderList(block, key, opts)
+      return renderList(block, key, opts, seen)
     case 'table':
       return renderTable(block, key, opts)
   }
 }
 
-function renderList(list: MdList, key: number, opts: MdRenderOptions): ReactNode {
+function renderList(list: MdList, key: number, opts: MdRenderOptions, seen: Map<string, number>): ReactNode {
   const tag = list.ordered ? 'ol' : 'ul'
   return React.createElement(tag, { key, className: 'je-list', ...blockProps(list, opts) },
     list.items.map((item, i) => {

@@ -721,7 +721,7 @@ describe('panel mount', () => {
   })
 
   it('follows a relative file link inside a manuscript and hands other types to the Sidebar', async () => {
-    const TEXT = '# 第一章\n\n见 [下一章](ch02.md)、[设计](../design/spec.md) 与 [小节](#第二节)。\n\n## 第二节\n\n结尾。\n'
+    const TEXT = '# 第一章\n\n见 [下一章](ch02.md)、[设计](../design/spec.md)、[首个](#第二节)、[次个](#第二节-1)、[AB](#ab)、[无](#nosuch)。\n\n## 第二节\n\n甲。\n\n## 第二节\n\n乙。\n\n### A.B\n\n丙。\n'
     const TEXT2 = '# 第二章\n\n回到 [截图](shot.png)。\n'
     const remote = {
       async list(_s: unknown, location: { path: string }) {
@@ -750,11 +750,21 @@ describe('panel mount', () => {
     expect(next, 'a relative link must be followable, not just styled').toBeTruthy()
     expect(host.querySelector('a.je-a-file[data-je-href="/w/design/spec.md"]'), '../ resolves from the document').toBeTruthy()
 
-    // An in-document anchor is followable too: it reveals its heading.
-    const anchor = host.querySelector('a.je-a-file[data-je-href$="第二节"]')
-    expect(anchor, 'a #anchor link gets the same affordance').toBeTruthy()
-    await click(anchor!)
-    expect(host.querySelector('h2.je-jump-flash'), 'the target heading is flashed').toBeTruthy()
+    // In-document anchors reveal their heading, address repeats exactly, and
+    // tolerate a `-`-insensitive spelling; a missing target gets no affordance.
+    const h2s = () => Array.from(host.querySelectorAll('h2'))
+    const first = host.querySelector('a.je-a-file[data-je-href$="(#第二节)"]')
+    const second = host.querySelector('a.je-a-file[data-je-href$="(#第二节-1)"]')
+    expect([first, second], 'repeat suffix anchors address each heading').toEqual([expect.anything(), expect.anything()])
+    await click(first!)
+    expect(h2s()[0].classList.contains('je-jump-flash'), 'the first repeat flashes').toBe(true)
+    expect(h2s()[1].classList.contains('je-jump-flash'), 'the second stays put').toBe(false)
+    await click(second!)
+    expect(h2s()[1].classList.contains('je-jump-flash'), 'the second repeat flashes').toBe(true)
+    // `#ab` finds the heading `A.B` (slug `a-b`) through the tolerant pass.
+    await click(host.querySelector('a.je-a-file[data-je-href$="(#a-b)"]')!)
+    expect(host.querySelector('h3')?.classList.contains('je-jump-flash')).toBe(true)
+    expect(host.querySelector('a.je-a-file[data-je-href*="nosuch"]'), 'no match, no dead link').toBeNull()
 
     // Clicking switches the panel, tracked by its workspace-relative identity.
     await click(next!)

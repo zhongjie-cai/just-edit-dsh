@@ -789,18 +789,35 @@ function headingSlug(text) {
   const slug = text.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, " ").trim().replace(/\s+/g, "-");
   return slug === "" ? "section" : slug;
 }
-function uniqueSlug(seen2, text) {
+function uniqueSlug(seen, text) {
   const base = headingSlug(text);
-  const count = seen2.get(base);
+  const count = seen.get(base);
   if (count === void 0) {
-    seen2.set(base, 0);
+    seen.set(base, 0);
     return base;
   }
-  seen2.set(base, count + 1);
+  seen.set(base, count + 1);
   return `${base}-${count + 1}`;
 }
-function renderWithSlugs(blocks, opts, seen2) {
-  return blocks.map((block, index) => renderBlock(block, index, opts, seen2));
+function headingAnchors(blocks) {
+  const seen = /* @__PURE__ */ new Map();
+  const out = [];
+  const walk = (list) => {
+    for (const block of list) {
+      if (block.kind === "heading") {
+        out.push({ slug: uniqueSlug(seen, block.text), text: block.text, index: out.length + 1 });
+      } else if (block.kind === "quote") {
+        walk(block.children);
+      } else if (block.kind === "list") {
+        for (const item of block.items) walk(item.content);
+      }
+    }
+  };
+  walk(blocks);
+  return out;
+}
+function renderWithSlugs(blocks, opts, seen) {
+  return blocks.map((block, index) => renderBlock(block, index, opts, seen));
 }
 function blockProps(block, opts) {
   return {
@@ -809,10 +826,10 @@ function blockProps(block, opts) {
     ...opts.changedStarts?.has(block.start) === true ? { "data-je-changed": 1 } : {}
   };
 }
-function renderBlock(block, key, opts, seen2) {
+function renderBlock(block, key, opts, seen) {
   switch (block.kind) {
     case "heading": {
-      const slug = uniqueSlug(seen2, block.text);
+      const slug = uniqueSlug(seen, block.text);
       return import_react.default.createElement(`h${Math.min(6, block.level)}`, {
         key,
         className: `je-h je-h${block.level}`,
@@ -835,14 +852,14 @@ function renderBlock(block, key, opts, seen2) {
     case "hr":
       return import_react.default.createElement("hr", { key, className: "je-hr", ...blockProps(block, opts) });
     case "quote":
-      return import_react.default.createElement("blockquote", { key, className: "je-bq", ...blockProps(block, opts) }, renderWithSlugs(block.children, opts, seen2));
+      return import_react.default.createElement("blockquote", { key, className: "je-bq", ...blockProps(block, opts) }, renderWithSlugs(block.children, opts, seen));
     case "list":
-      return renderList(block, key, opts);
+      return renderList(block, key, opts, seen);
     case "table":
       return renderTable(block, key, opts);
   }
 }
-function renderList(list, key, opts) {
+function renderList(list, key, opts, seen) {
   const tag = list.ordered ? "ol" : "ul";
   return import_react.default.createElement(
     tag,
@@ -1456,20 +1473,20 @@ function ReviewPanel(props) {
   const [dialog, setDialog] = (0, import_react2.useState)();
   const [showList, setShowList] = (0, import_react2.useState)(false);
   const listAutoOpened = (0, import_react2.useRef)(false);
-  const revealSlug = (0, import_react2.useCallback)((slug) => {
+  const revealHeading = (0, import_react2.useCallback)((index) => {
     const body = bodyRef.current;
     if (body === null) return;
-    for (const el of Array.from(body.querySelectorAll("[data-je-slug]"))) {
-      if (el.getAttribute("data-je-slug") !== slug) continue;
-      try {
-        el.scrollIntoView({ block: "start", behavior: "smooth" });
-      } catch {
-      }
-      el.classList.add("je-jump-flash");
-      setTimeout(() => el.classList.remove("je-jump-flash"), 1600);
-      return;
+    const headings = Array.from(body.querySelectorAll("[data-je-slug]"));
+    const el = headings[index - 1];
+    if (el === void 0) return;
+    try {
+      el.scrollIntoView({ block: "start", behavior: "smooth" });
+    } catch {
     }
+    el.classList.add("je-jump-flash");
+    setTimeout(() => el.classList.remove("je-jump-flash"), 1600);
   }, []);
+  const anchors = (0, import_react2.useMemo)(() => headingAnchors(st.blocks), [st.blocks]);
   const resolveLink = (0, import_react2.useCallback)((url) => {
     if (url.startsWith("#")) {
       let slug = url.slice(1);
@@ -1478,10 +1495,11 @@ function ReviewPanel(props) {
       } catch {
       }
       if (slug === "") return void 0;
-      const heading = st.blocks.find((b) => b.kind === "heading" && headingSlug(b.text) === slug);
+      const hit = anchors.find((a) => a.slug === slug) ?? anchors.find((a) => a.slug.replace(/-/g, "") === slug.replace(/-/g, ""));
+      if (hit === void 0) return void 0;
       return {
-        title: `${t("link.anchor")} \xB7 ${heading?.text ?? slug}`,
-        open: () => revealSlug(slug)
+        title: `${t("link.anchor")} \xB7 ${hit.text} (#${hit.slug})`,
+        open: () => revealHeading(hit.index)
       };
     }
     const doc = st.doc;
@@ -1499,7 +1517,7 @@ function ReviewPanel(props) {
         } else deps.openResource?.(fileAddress(sessionId, target, hostId));
       }
     };
-  }, [st.doc, st.blocks, deps, sessionId, store, revealSlug, t]);
+  }, [st.doc, anchors, deps, sessionId, store, revealHeading, t]);
   const tabInfo = useTabInfo !== void 0 ? useTabInfo() : void 0;
   const navSeen = (0, import_react2.useRef)(0);
   const jumpRef = (0, import_react2.useRef)();

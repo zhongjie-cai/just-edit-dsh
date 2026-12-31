@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '../package/src/client/markdown/parse.ts'
-import { headingSlug } from '../package/src/client/markdown/render.tsx'
+import { headingAnchors, headingSlug } from '../package/src/client/markdown/render.tsx'
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
@@ -13,6 +13,24 @@ describe('block parser', () => {
     expect(headingSlug('第二节 修订')).toBe('第二节-修订')
     expect(headingSlug('## `Hello`, **World**!')).toBe('hello-world')
     expect(headingSlug('  ')).toBe('section')
+  })
+
+  it('anchors: the table numbers repeats and follows render order', () => {
+    const blocks = parseMarkdown([
+      '# 第一节',
+      '',
+      '> ## 第二节',
+      '',
+      '- ### 列表里的标题',
+      '',
+      '## 第二节',
+    ])
+    expect(headingAnchors(blocks).map(a => `${a.index}:${a.slug}`)).toEqual([
+      '1:第一节',
+      '2:第二节',
+      '3:列表里的标题',
+      '4:第二节-1',
+    ])
   })
 
   it('parses headings and paragraphs with line ranges', () => {

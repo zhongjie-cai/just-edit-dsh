@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import styles from './panel.module.css'
 import { createStore } from './store.ts'
 import type { PanelState, StoreHandle } from './store.ts'
-import { headingSlug, renderBlocks } from './markdown/render.tsx'
+import { headingAnchors, renderBlocks } from './markdown/render.tsx'
 import { selectionBounds } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
@@ -180,18 +180,21 @@ export function ReviewPanel(props: any): React.ReactNode {
   const listAutoOpened = useRef(false)
 
   // Reveal an in-document anchor: scroll its heading into view and flash it,
-  // the same affordance a cross-file jump gets.
-  const revealSlug = useCallback((slug: string): void => {
+  // the same affordance a cross-file jump gets. The heading is addressed by its
+  // ordinal among rendered headings, so a repeated heading is unambiguous.
+  const revealHeading = useCallback((index: number): void => {
     const body = bodyRef.current
     if (body === null) return
-    for (const el of Array.from(body.querySelectorAll<HTMLElement>('[data-je-slug]'))) {
-      if (el.getAttribute('data-je-slug') !== slug) continue
-      try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }) } catch { /* no-op: reveal best-effort */ }
-      el.classList.add('je-jump-flash')
-      setTimeout(() => el.classList.remove('je-jump-flash'), 1600)
-      return
-    }
+    const headings = Array.from(body.querySelectorAll<HTMLElement>('[data-je-slug]'))
+    const el = headings[index - 1]
+    if (el === undefined) return
+    try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }) } catch { /* no-op: reveal best-effort */ }
+    el.classList.add('je-jump-flash')
+    setTimeout(() => el.classList.remove('je-jump-flash'), 1600)
   }, [])
+
+  // The document's anchor table (slugs with repeat suffixes, in render order).
+  const anchors = useMemo(() => headingAnchors(st.blocks), [st.blocks])
 
   // Manuscript-internal links become followable: `#anchor` scrolls to that
   // heading; a relative target resolves against the linking document, a
@@ -204,10 +207,15 @@ export function ReviewPanel(props: any): React.ReactNode {
       let slug = url.slice(1)
       try { slug = decodeURIComponent(slug) } catch { /* keep the raw text */ }
       if (slug === '') return undefined
-      const heading = st.blocks.find(b => b.kind === 'heading' && headingSlug(b.text) === slug)
+      // Exact slug first (repeat suffixes included); then a tolerant pass that
+      // ignores `-` so `#a-b` still finds the heading `A.B`. An anchor with no
+      // match stays unclickable text rather than promising a dead jump.
+      const hit = anchors.find(a => a.slug === slug)
+        ?? anchors.find(a => a.slug.replace(/-/g, '') === slug.replace(/-/g, ''))
+      if (hit === undefined) return undefined
       return {
-        title: `${t('link.anchor')} · ${heading?.text ?? slug}`,
-        open: () => revealSlug(slug),
+        title: `${t('link.anchor')} · ${hit.text} (#${hit.slug})`,
+        open: () => revealHeading(hit.index),
       }
     }
     const doc = st.doc
@@ -225,7 +233,7 @@ export function ReviewPanel(props: any): React.ReactNode {
         } else deps.openResource?.(fileAddress(sessionId, target, hostId))
       },
     }
-  }, [st.doc, st.blocks, deps, sessionId, store, revealSlug, t])
+  }, [st.doc, anchors, deps, sessionId, store, revealHeading, t])
 
   // Navigation from openers outside the panel:
   //  - the chat card / in-message chip: openTab('just-edit-review', { params:
