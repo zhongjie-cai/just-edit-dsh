@@ -1303,7 +1303,7 @@ function ReviewPanel(props) {
     const file = typeof params?.file === "string" && params.file !== "" ? params.file : parseFileResource(nav.address)?.path;
     if (typeof file !== "string" || file === "") return;
     store.open(file);
-    if (typeof params.line === "number" && Number.isInteger(params.line) && params.line >= 1) {
+    if (typeof params?.line === "number" && Number.isInteger(params.line) && params.line >= 1) {
       jumpRef.current = { path: file, line: params.line };
     }
   }, [tabInfo]);

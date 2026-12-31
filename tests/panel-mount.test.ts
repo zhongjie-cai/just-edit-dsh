@@ -608,6 +608,20 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('a resource navigation with an address but NO params opens the file without crashing', async () => {
+    // The file-tree Shift+click routes through openResource(address) with no
+    // params at all; the panel must open the document and must not read
+    // `params.line` off an undefined `params` (this once tripped the boundary).
+    const { host, t, flush, cleanup, click, setNav } = await mountPanel()
+    setNav({ revision: 1, address: 'dsh-resource://file/session/s1/novel/ch01.md' })
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+    expect(host.querySelector('h1')?.textContent).toBe('第一章')
+    expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    await cleanup()
+  })
+
   it('the manuscript claim respects the takeover flag and a Shift-click', async () => {
     const { setReplacePreview, noteShiftClick } = await import('../package/src/client/settings.ts')
     setReplacePreview(false)
