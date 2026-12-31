@@ -183,6 +183,24 @@ describe('workspace walk', () => {
     expect(isManuscriptPath('noext')).toBe(false)
   })
 
+  it('notes failing directories with their error codes and keeps walking', async () => {
+    const remote: FilesRemote = {
+      async list(_s, path) {
+        if (path === '') return { ok: true, value: { path, entries: [{ name: 'secret', type: 'directory' as const }, { name: 'ok', type: 'directory' as const }], truncated: false } }
+        if (path === 'secret') return { ok: false, error: { code: 'workspace-file/permission-denied', message: 'denied' } }
+        if (path === 'ok') return { ok: true, value: { path, entries: [{ name: 'a.md', type: 'file' as const }], truncated: false } }
+        return { ok: false, error: { code: 'workspace-file/not-found', message: 'nf' } }
+      },
+      async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes() { throw new Error('unused') },
+    }
+    const listing = await walkManuscripts(remote, 's', new AbortController().signal)
+    expect(listing.errors).toEqual(['secret: workspace-file/permission-denied'])
+    expect(listing.files.map(f => f.path)).toEqual(['ok/a.md'])
+  })
+
   it('counts lines like the wire contract', () => {
     expect(countLines('')).toBe(0)
     expect(countLines('a')).toBe(1)

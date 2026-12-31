@@ -456,3 +456,13 @@
   opacity: 0.55;
   cursor: default;
 }
+
+/* Empty-list diagnostics: per-directory failure notes + retry. */
+.je-empty-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  text-align: left;
+  word-break: break-all;
+}

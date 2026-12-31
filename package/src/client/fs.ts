@@ -87,7 +87,7 @@ export async function walkManuscripts(remote: FilesRemote, sessionId: unknown, s
     const result = await remote.list(sessionId, dir, signal)
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
-      if (result.error.code !== 'workspace-file/not-found') errors.push(dir || '/')
+      if (result.error.code !== 'workspace-file/not-found') errors.push(`${dir || '/'}: ${result.error.code}`)
       continue
     }
     if (result.value.truncated) truncated = true

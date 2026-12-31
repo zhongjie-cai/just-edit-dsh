@@ -17,6 +17,8 @@ export interface PanelState {
   listTruncated: boolean
   listErrors: number
   listError?: string
+  /** Per-directory failure notes ("dir: code") from the last walk, capped. */
+  listErrorDetails?: string[]
   /** Workspace-relative path of the open document. */
   current?: string
   docStatus: 'none' | 'loading' | 'ready' | 'missing'
@@ -58,6 +60,7 @@ export interface StoreHandle {
 export function createStore(deps: StoreDeps): StoreHandle {
   let state: PanelState = {
     listStatus: 'loading', files: [], listTruncated: false, listErrors: 0,
+    listErrorDetails: [],
     docStatus: 'none', blocks: [], changedRanges: [], watching: false,
   }
   const listeners = new Set<() => void>()
@@ -92,6 +95,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
         files: listing.files,
         listTruncated: listing.truncated,
         listErrors: listing.errors.length,
+        listErrorDetails: listing.errors.slice(0, 6),
       })
       scheduleDirRefresh(listing.files)
     } catch (error) {
@@ -123,7 +127,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
               const signature = JSON.stringify(listing.files.map(f => f.path))
               if (signature !== knownSignature) {
                 knownSignature = signature
-                publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length })
+                publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) })
               }
             })().catch(() => { /* rescan failure keeps the previous list */ })
           }, 800)

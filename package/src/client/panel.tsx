@@ -390,7 +390,9 @@ export function ReviewPanel(props: any): React.ReactNode {
           <div className="je-listbox-head">
             <span>{t('list.title')}</span>
             {st.listTruncated && <span className="je-note">· {t('list.truncated')}</span>}
-            {st.listErrors > 0 && <span className="je-note">· {t('list.partialErrors').replace('{n}', String(st.listErrors))}</span>}
+            {st.listErrors > 0 && (
+              <span className="je-note" title={(st.listErrorDetails ?? []).join('\n')}>· {t('list.partialErrors').replace('{n}', String(st.listErrors))}</span>
+            )}
             <span className="je-spacer" />
             <button type="button" className="je-btn" onClick={() => setShowList(false)} aria-label={t('list.close')}>✕</button>
           </div>
@@ -400,7 +402,17 @@ export function ReviewPanel(props: any): React.ReactNode {
               <button type="button" className="je-btn" onClick={() => store.retry()}>{t('list.retry')}</button>
             </div>
           )}
-          {st.listStatus === 'ready' && st.files.length === 0 && <div className="je-msg">{t('list.empty')}</div>}
+          {st.listStatus === 'ready' && st.files.length === 0 && (
+            <div className="je-msg">
+              {t('list.empty')}
+              {(st.listErrorDetails ?? []).length > 0 && (
+                <div className="je-note je-empty-detail">
+                  {st.listErrorDetails!.map(d => <div key={d}>{d}</div>)}
+                  <button type="button" className="je-btn" onClick={() => store.retry()}>{t('list.retry')}</button>
+                </div>
+              )}
+            </div>
+          )}
           <ul className="je-files">
             {st.files.map(f => (
               <li key={f.path}>
