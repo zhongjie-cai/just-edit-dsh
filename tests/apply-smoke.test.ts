@@ -1,0 +1,138 @@
+/**
+ * Activation smoke test: execute the BUILT client.js through a simulated
+ * ModuleLoader and a fake Cordis client context, asserting every registration
+ * the panel relies on happens correctly. Catches wiring regressions
+ * (renamed services, broken locales, slot-name typos) without a browser.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const bundlePath = path.resolve(__dirname, '../package/client.js')
+
+interface SlotReg { name: string; key?: string; id?: string; locale?: string; component: unknown }
+interface TabDef { id: string; kind: string; priority?: string; title: (addr: string) => string; guide?: { id: string; order: number; title: () => string; description?: () => string }[] }
+
+/** Run the bundle with a fake loader + fake ctx; returns what was registered. */
+function activate() {
+  const src = readFileSync(bundlePath, 'utf8')
+  let captured: { id: string; factory: (req: (n: string) => unknown) => unknown } | undefined
+
+  // ModuleLoader stand-in the banner expects.
+  ;(globalThis as any).window = { __ModuleLoader__: { load: (m: typeof captured) => { captured = m } } }
+
+  // eslint-disable-next-line no-new-func
+  new Function('window', src)((globalThis as any).window)
+  if (captured === undefined) throw new Error('bundle did not register with the loader')
+
+  // External modules resolved by factory(require): only react, stubbed.
+  const fakeRequire = (name: string): unknown => {
+    if (name === 'react') return { createElement: () => null }
+    throw new Error(`unexpected external require: ${name}`)
+  }
+  const exports = captured.factory(fakeRequire) as {
+    apply?: (ctx: unknown) => void
+    inject?: string[]
+  }
+
+  const disposers: (() => void)[] = []
+  const tabDefs: TabDef[] = []
+  const slotRegs: { slot: string; reg: SlotReg }[] = []
+  let dictionaries: Record<string, Record<string, string>> | undefined
+  let localeNs: string | undefined
+
+  const ctx = {
+    effect: (fn: () => (() => void) | void, _label?: string) => {
+      const d = fn()
+      if (typeof d === 'function') disposers.push(d)
+    },
+    locale: {
+      register: (ns: string, dicts: Record<string, Record<string, string>>) => {
+        localeNs = ns
+        dictionaries = dicts
+      },
+      bind: (ns: string) => (key: string) => dictionaries?.[ns]?.[key] ?? dictionaries?.zh?.[key] ?? key,
+    },
+    sidebarRightTabs: {
+      register: (def: TabDef) => { tabDefs.push(def); return () => { tabDefs.splice(tabDefs.indexOf(def), 1) } },
+    },
+    slots: {
+      inject: (slot: string, cb: () => unknown) => {
+        const reg = cb() as SlotReg
+        slotRegs.push({ slot, reg })
+        return () => { slotRegs.splice(slotRegs.findIndex(r => r.reg === reg), 1) }
+      },
+      register: (_options: SlotReg, component: unknown): SlotReg => ({ ..._options, component }),
+    },
+    remote: { workspaceFiles: {} },
+    sessions: {},
+  }
+
+  expect(exports.apply, 'bundle exports apply').toBeTypeOf('function')
+  exports.apply!(ctx)
+
+  return {
+    id: captured.id,
+    inject: exports.inject ?? [],
+    localeNs,
+    dictionaries,
+    tabDefs,
+    slotRegs,
+    dispose: () => disposers.forEach(d => d()),
+  }
+}
+
+describe('built client bundle activation', () => {
+  it('registers dictionaries, tab type, and both slot bodies', () => {
+    const r = activate()
+    expect(r.id).toBe('@local/just-edit-review')
+
+    // Service dependencies use the dot-vocabulary of the client runner.
+    expect(r.inject).toEqual(expect.arrayContaining(['slots', 'locale', 'sidebarRightTabs', 'sessions', 'remote', 'remote.workspaceFiles']))
+
+    expect(r.localeNs).toBe('justEditReview')
+    expect(r.dictionaries).toBeDefined()
+    expect(Object.keys(r.dictionaries!.zh).length).toBeGreaterThan(30)
+    expect(r.dictionaries!.en['tab.title']).toBeTruthy()
+
+    expect(r.tabDefs).toHaveLength(1)
+    const def = r.tabDefs[0]
+    expect(def.id).toBe('@local/just-edit-review')
+    expect(def.kind).toBe('just-edit-review')
+    expect(def.priority).toBe('extension')
+    expect(def.title('')).toBe('稿件审阅')
+    expect(def.guide?.[0].title()).toBe('稿件审阅')
+    expect(def.guide?.[0].description?.()).toContain('Markdown')
+
+    const names = r.slotRegs.map(s => [s.slot, s.reg.name, s.reg.key])
+    expect(names).toEqual(expect.arrayContaining([
+      ['sidebar.right.pane.tab', 'sidebar.right.pane.tab', '@local/just-edit-review'],
+      ['sidebar.right.pane.tab.title', 'sidebar.right.pane.tab.title', '@local/just-edit-review'],
+    ]))
+    for (const s of r.slotRegs) expect(s.reg.component).toBeTypeOf('function')
+
+    // Disposal path returns clean disposers from every effect.
+    r.dispose()
+    expect(r.tabDefs).toHaveLength(0)
+    expect(r.slotRegs).toHaveLength(0)
+  })
+
+  it('locale keys used by the panel all exist in both dictionaries', () => {
+    const r = activate()
+    const used = [
+      'tab.title', 'guide.title', 'guide.description', 'status.idle', 'status.running', 'status.updated', 'status.queued',
+      'watch.on', 'watch.off', 'list.title', 'list.loading', 'list.empty', 'list.error', 'list.retry', 'list.truncated',
+      'list.close', 'list.partialErrors', 'doc.notSelected', 'doc.loading', 'doc.missing', 'doc.truncated', 'doc.reload',
+      'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.adjust', 'action.delete', 'dialog.title',
+      'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
+      'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
+      'prompt.instruction', 'prompt.quoteStart', 'prompt.quoteEnd', 'prompt.descriptionLabel', 'prompt.emptyDescription',
+      'prompt.constraint.modify', 'prompt.constraint.adjust', 'prompt.constraint.delete',
+    ]
+    for (const key of used) {
+      expect(r.dictionaries!.zh[key], `zh.${key}`).toBeTruthy()
+      expect(r.dictionaries!.en[key], `en.${key}`).toBeTruthy()
+    }
+    r.dispose()
+  })
+})
