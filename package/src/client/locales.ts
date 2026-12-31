@@ -42,7 +42,7 @@ export const zh: Record<string, string> = {
   'doc.frontmatter': '元数据（frontmatter）',
 
   'action.modify': '修改',
-  'action.adjust': '调整',
+  'action.insert': '增加',
   'action.delete': '删除',
   'action.custom': '自定义动作',
   'action.add': '添加',
@@ -86,7 +86,8 @@ export const zh: Record<string, string> = {
   'prompt.descriptionLabel': '补充描述',
   'prompt.emptyDescription': '（无补充描述，按该动作的通常含义处理）',
   'prompt.constraint.modify': '要求：只改动该处及保持上下文通顺所需的最小范围，不改文件其余部分；完成后用一句话说明改动。',
-  'prompt.constraint.adjust': '要求：只做语气、结构或衔接上的微调，不改变事实内容，也不动其余部分；完成后用一句话说明改动。',
+  'prompt.constraint.insert': '要求：在所选位置补写新内容，语气、称谓与信息密度与上下文一致；不改写其它段落，也不删去既有内容；完成后用一句话说明补了什么、补在哪里。',
+  'prompt.constraint.default': '要求：只处理所选片段及衔接所需的最小范围，不改其余部分；完成后用一句话说明改动。',
   'prompt.constraint.delete': '要求：删除该段；如需上下文衔接可合并相邻句子，除此之外不改其余部分；完成后用一句话说明改动。',
 }
 
@@ -131,7 +132,7 @@ export const en: Record<string, string> = {
   'doc.frontmatter': 'Frontmatter',
 
   'action.modify': 'Modify',
-  'action.adjust': 'Adjust',
+  'action.insert': 'Add',
   'action.delete': 'Delete',
   'action.custom': 'Custom actions',
   'action.add': 'Add',
@@ -175,6 +176,7 @@ export const en: Record<string, string> = {
   'prompt.descriptionLabel': 'Additional description',
   'prompt.emptyDescription': '(no extra description; apply the usual meaning of the action)',
   'prompt.constraint.modify': 'Constraints: change only this spot and the minimal context needed for coherence; leave the rest of the file untouched; summarize the change in one sentence when done.',
-  'prompt.constraint.adjust': 'Constraints: adjust tone, structure, or flow only; keep the facts; leave the rest untouched; summarize the change in one sentence when done.',
+  'prompt.constraint.insert': 'Constraints: write new content at the selected spot, matching the surrounding voice, forms of address, and information density; do not rewrite or remove other passages; say in one sentence what you added and where.',
+  'prompt.constraint.default': 'Constraints: work only on the selected passage and the minimal context needed for coherence; leave the rest untouched; summarize the change in one sentence when done.',
   'prompt.constraint.delete': 'Constraints: delete this passage, merging adjacent sentences only if needed for flow; leave the rest untouched; summarize the change in one sentence when done.',
 }

@@ -6,7 +6,7 @@
 
 /** One review action offered on the selection bar. */
 export interface ReviewAction {
-  /** Built-ins use 'modify' | 'adjust' | 'delete'; custom actions get generated ids. */
+  /** Built-ins use 'modify' | 'insert' | 'delete'; custom actions get generated ids. */
   id: string
   /** Locale key for the action label. */
   labelKey: string
@@ -16,7 +16,9 @@ export interface ReviewAction {
 
 export const REVIEW_ACTIONS: ReviewAction[] = [
   { id: 'modify', labelKey: 'action.modify' },
-  { id: 'adjust', labelKey: 'action.adjust' },
+  // 'insert' rather than a looser 'adjust': 修改 already covers tone/structure tweaks,
+  // so the second button adds something new instead of overlapping with the first.
+  { id: 'insert', labelKey: 'action.insert' },
   { id: 'delete', labelKey: 'action.delete' },
 ]
 
@@ -39,7 +41,7 @@ export interface RequestInput {
     quoteEnd: string
     descriptionLabel: string
     emptyDescription: string
-    /** Per-action closing constraints; unknown ids (custom actions) fall back to `adjust`. */
+    /** Per-action closing constraints; unknown ids (custom actions) fall back to `default`. */
     constraints: Record<string, string>
   }
 }
@@ -65,6 +67,6 @@ export function buildReviewMessage(input: RequestInput): string {
     '',
     `${input.copy.descriptionLabel}：${description}`,
     '',
-    input.copy.constraints[input.action.id] ?? input.copy.constraints.adjust,
+    input.copy.constraints[input.action.id] ?? input.copy.constraints.default,
   ].join('\n')
 }

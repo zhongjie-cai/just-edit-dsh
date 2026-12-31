@@ -509,7 +509,13 @@ export function ReviewPanel(props: any): React.ReactNode {
       quoteEnd: t('prompt.quoteEnd'),
       descriptionLabel: t('prompt.descriptionLabel'),
       emptyDescription: t('prompt.emptyDescription'),
-      constraints: { modify: t('prompt.constraint.modify'), adjust: t('prompt.constraint.adjust'), delete: t('prompt.constraint.delete') },
+      constraints: {
+        modify: t('prompt.constraint.modify'),
+        insert: t('prompt.constraint.insert'),
+        delete: t('prompt.constraint.delete'),
+        // Custom actions carry their own instruction, so they land here.
+        default: t('prompt.constraint.default'),
+      },
     }
     const text = buildReviewMessage({
       action: dialog.action,

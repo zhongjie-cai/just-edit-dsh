@@ -141,11 +141,11 @@ describe('built client bundle activation', () => {
       'watch.on', 'watch.off', 'list.title', 'list.loading', 'list.empty', 'list.error', 'list.retry', 'list.truncated',
       'list.scanning', 'list.cancel', 'settings.version', 'settings.versionHint',
       'list.close', 'list.partialErrors', 'doc.notSelected', 'doc.loading', 'doc.missing', 'doc.truncated', 'doc.reload',
-      'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.adjust', 'action.delete', 'dialog.title',
+      'doc.retryLoad', 'doc.lines', 'doc.frontmatter', 'action.modify', 'action.insert', 'action.delete', 'dialog.title',
       'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
       'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
       'prompt.instruction', 'prompt.quoteStart', 'prompt.quoteEnd', 'prompt.descriptionLabel', 'prompt.emptyDescription',
-      'prompt.constraint.modify', 'prompt.constraint.adjust', 'prompt.constraint.delete',
+      'prompt.constraint.modify', 'prompt.constraint.insert', 'prompt.constraint.default', 'prompt.constraint.delete',
     ]
     for (const key of used) {
       expect(r.dictionaries!.zh[key], `zh.${key}`).toBeTruthy()

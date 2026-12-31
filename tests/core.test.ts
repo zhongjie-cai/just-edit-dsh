@@ -134,7 +134,7 @@ describe('review message', () => {
         instruction: '请对下面选中的原文执行「修改」：',
         quoteStart: '<<<选中原文开始', quoteEnd: '选中原文结束>>>',
         descriptionLabel: '补充描述', emptyDescription: '（无补充描述）',
-        constraints: { modify: 'C-M', adjust: 'C-A', delete: 'C-D' },
+        constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
       },
     })
     expect(text).toContain('【稿件审阅 · 修改】文件：novel/ch01.md（约第 12–15）')
@@ -150,11 +150,30 @@ describe('review message', () => {
       copy: {
         tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
         descriptionLabel: 'D', emptyDescription: '（空）',
-        constraints: { modify: 'C-M', adjust: 'C-A', delete: 'C-D' },
+        constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
       },
     })
     expect(text).toContain('D：（空）')
     expect(text).toContain('C-D')
+  })
+
+  it('the 增加 action asks for new prose; unknown ids take the default constraint', () => {
+    const copy = {
+      tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
+      descriptionLabel: 'D', emptyDescription: '（空）',
+      constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
+    }
+    const added = buildReviewMessage({
+      action: { id: 'insert', labelKey: 'action.insert' }, actionLabel: '增加',
+      path: 'a.md', selection: 'x', description: '再多给点细节', copy,
+    })
+    expect(added).toContain('【T · 增加】')
+    expect(added).toContain('C-I')
+    const custom = buildReviewMessage({
+      action: { id: 'c4b8d9', labelKey: '', label: '扩写' }, actionLabel: '扩写',
+      path: 'a.md', selection: 'x', description: '', copy,
+    })
+    expect(custom, 'a generated custom id falls back').toContain('C-DEF')
   })
 })
 

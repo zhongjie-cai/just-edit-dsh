@@ -1,0 +1,92 @@
+name: Release
+
+# A deliberate, hand-started release. Bump level is the only input; the version
+# itself lives in exactly one place (`package/package.json`), and a release is
+# refused unless CHANGELOG.md already describes that version — so the notes you
+# get on GitHub and npm are the ones you wrote.
+#
+# It publishes to npm, then commits + tags `v<version>` and opens a GitHub
+# Release carrying the tarball. Publishing happens before the tag, so a failed
+# publish leaves no half-made release behind.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise (package/package.json)
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tag push needs real history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          # npm trusted publishing (the tokenless path documented at
+          # https://docs.npmjs.com/trusted-publishers) needs npm >= 11.5.1 and
+          # Node >= 22.14; Node 24 ships both.
+          node-version: 24
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+
+      - name: Raise the bundle version
+        id: version
+        working-directory: package
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          npm version "$BUMP" --no-git-tag-version
+          echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: The CHANGELOG must already describe it
+        run: node tooling/changelog.mjs check "${{ steps.version.outputs.value }}"
+
+      - name: Rebuild the shipped bundle with the new version stamped in
+        run: npm run build
+
+      - run: npm test
+
+      - name: Publish to npm
+        working-directory: package
+        # `publishConfig.access: public` is set in package.json, so a scoped
+        # publish does not need --access public here.
+        run: npm publish
+        env:
+          # A fine-grained "automation" token for the @zhongjie-cai scope.
+          # Once the package exists on npm, this secret can be dropped in favour
+          # of a trusted publisher (OIDC): no token, same workflow.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Tag it and open the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "4180819+github-actions[bot]@users.noreply.github.com"
+          git add package/package.json package/client.js
+          git commit -m "chore(release): $VERSION"
+          git tag "v$VERSION"
+          git push --follow-tags
+          node tooling/changelog.mjs notes "$VERSION" > notes.md
+          (cd package && npm pack --pack-destination "$RUNNER_TEMP")
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --notes-file notes.md \
+            "$RUNNER_TEMP/zhongjie-cai-just-edit-review-$VERSION.tgz"

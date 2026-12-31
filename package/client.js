@@ -83,7 +83,7 @@ var zh = {
   "doc.lines": "\u884C",
   "doc.frontmatter": "\u5143\u6570\u636E\uFF08frontmatter\uFF09",
   "action.modify": "\u4FEE\u6539",
-  "action.adjust": "\u8C03\u6574",
+  "action.insert": "\u589E\u52A0",
   "action.delete": "\u5220\u9664",
   "action.custom": "\u81EA\u5B9A\u4E49\u52A8\u4F5C",
   "action.add": "\u6DFB\u52A0",
@@ -125,7 +125,8 @@ var zh = {
   "prompt.descriptionLabel": "\u8865\u5145\u63CF\u8FF0",
   "prompt.emptyDescription": "\uFF08\u65E0\u8865\u5145\u63CF\u8FF0\uFF0C\u6309\u8BE5\u52A8\u4F5C\u7684\u901A\u5E38\u542B\u4E49\u5904\u7406\uFF09",
   "prompt.constraint.modify": "\u8981\u6C42\uFF1A\u53EA\u6539\u52A8\u8BE5\u5904\u53CA\u4FDD\u6301\u4E0A\u4E0B\u6587\u901A\u987A\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF0C\u4E0D\u6539\u6587\u4EF6\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
-  "prompt.constraint.adjust": "\u8981\u6C42\uFF1A\u53EA\u505A\u8BED\u6C14\u3001\u7ED3\u6784\u6216\u8854\u63A5\u4E0A\u7684\u5FAE\u8C03\uFF0C\u4E0D\u6539\u53D8\u4E8B\u5B9E\u5185\u5BB9\uFF0C\u4E5F\u4E0D\u52A8\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
+  "prompt.constraint.insert": "\u8981\u6C42\uFF1A\u5728\u6240\u9009\u4F4D\u7F6E\u8865\u5199\u65B0\u5185\u5BB9\uFF0C\u8BED\u6C14\u3001\u79F0\u8C13\u4E0E\u4FE1\u606F\u5BC6\u5EA6\u4E0E\u4E0A\u4E0B\u6587\u4E00\u81F4\uFF1B\u4E0D\u6539\u5199\u5176\u5B83\u6BB5\u843D\uFF0C\u4E5F\u4E0D\u5220\u53BB\u65E2\u6709\u5185\u5BB9\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u8865\u4E86\u4EC0\u4E48\u3001\u8865\u5728\u54EA\u91CC\u3002",
+  "prompt.constraint.default": "\u8981\u6C42\uFF1A\u53EA\u5904\u7406\u6240\u9009\u7247\u6BB5\u53CA\u8854\u63A5\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF0C\u4E0D\u6539\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
   "prompt.constraint.delete": "\u8981\u6C42\uFF1A\u5220\u9664\u8BE5\u6BB5\uFF1B\u5982\u9700\u4E0A\u4E0B\u6587\u8854\u63A5\u53EF\u5408\u5E76\u76F8\u90BB\u53E5\u5B50\uFF0C\u9664\u6B64\u4E4B\u5916\u4E0D\u6539\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002"
 };
 var en = {
@@ -164,7 +165,7 @@ var en = {
   "doc.lines": "lines",
   "doc.frontmatter": "Frontmatter",
   "action.modify": "Modify",
-  "action.adjust": "Adjust",
+  "action.insert": "Add",
   "action.delete": "Delete",
   "action.custom": "Custom actions",
   "action.add": "Add",
@@ -206,7 +207,8 @@ var en = {
   "prompt.descriptionLabel": "Additional description",
   "prompt.emptyDescription": "(no extra description; apply the usual meaning of the action)",
   "prompt.constraint.modify": "Constraints: change only this spot and the minimal context needed for coherence; leave the rest of the file untouched; summarize the change in one sentence when done.",
-  "prompt.constraint.adjust": "Constraints: adjust tone, structure, or flow only; keep the facts; leave the rest untouched; summarize the change in one sentence when done.",
+  "prompt.constraint.insert": "Constraints: write new content at the selected spot, matching the surrounding voice, forms of address, and information density; do not rewrite or remove other passages; say in one sentence what you added and where.",
+  "prompt.constraint.default": "Constraints: work only on the selected passage and the minimal context needed for coherence; leave the rest untouched; summarize the change in one sentence when done.",
   "prompt.constraint.delete": "Constraints: delete this passage, merging adjacent sentences only if needed for flow; leave the rest untouched; summarize the change in one sentence when done."
 };
 
@@ -1371,7 +1373,9 @@ function blockAncestor(node, container) {
 // package/src/client/prompt.ts
 var REVIEW_ACTIONS = [
   { id: "modify", labelKey: "action.modify" },
-  { id: "adjust", labelKey: "action.adjust" },
+  // 'insert' rather than a looser 'adjust': 修改 already covers tone/structure tweaks,
+  // so the second button adds something new instead of overlapping with the first.
+  { id: "insert", labelKey: "action.insert" },
   { id: "delete", labelKey: "action.delete" }
 ];
 function buildReviewMessage(input) {
@@ -1388,7 +1392,7 @@ function buildReviewMessage(input) {
     "",
     `${input.copy.descriptionLabel}\uFF1A${description}`,
     "",
-    input.copy.constraints[input.action.id] ?? input.copy.constraints.adjust
+    input.copy.constraints[input.action.id] ?? input.copy.constraints.default
   ].join("\n");
 }
 
@@ -1431,7 +1435,7 @@ function shiftClickActive(windowMs = 400) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.4" : "dev";
+var PLUGIN_VERSION = true ? "0.8.5" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -1833,7 +1837,13 @@ function ReviewPanel(props) {
       quoteEnd: t("prompt.quoteEnd"),
       descriptionLabel: t("prompt.descriptionLabel"),
       emptyDescription: t("prompt.emptyDescription"),
-      constraints: { modify: t("prompt.constraint.modify"), adjust: t("prompt.constraint.adjust"), delete: t("prompt.constraint.delete") }
+      constraints: {
+        modify: t("prompt.constraint.modify"),
+        insert: t("prompt.constraint.insert"),
+        delete: t("prompt.constraint.delete"),
+        // Custom actions carry their own instruction, so they land here.
+        default: t("prompt.constraint.default")
+      }
     };
     const text = buildReviewMessage({
       action: dialog.action,

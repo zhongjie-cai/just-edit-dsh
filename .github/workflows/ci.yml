@@ -1,0 +1,34 @@
+name: CI
+
+# Every push and pull request: build the browser bundle from source, run the
+# suite, and prove the bundle committed to the repo is the one this source
+# produces (the plugin ships `package/client.js`, so a stale artifact is a bug).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # `npm test` runs `node build.mjs` first, so the tests exercise the artifact
+      # the Host will actually load.
+      - run: npm test
+      - name: The committed bundle matches its source
+        run: |
+          if ! git diff --exit-code -- package/client.js; then
+            echo "::error::npm test rebuilt package/client.js differently from the committed copy."
+            echo "::error::Run 'npm run build' and commit package/client.js."
+            exit 1
+          fi

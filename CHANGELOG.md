@@ -2,6 +2,10 @@
 
 本插件的版本记录。格式参考 Keep a Changelog；版本号即 `package/package.json` 的 `version`，也是 bundle 安装身份的一部分。
 
+## 0.8.5 — 2026-12-31
+- **内置动作集改为「修改 / 增加 / 删除」**：原「调整」与「修改」语义重复。「增加」= 在所选位置**补写**新内容（不改写、不删去其它段落），收尾约束换成 `prompt.constraint.insert`；自定义动作的约束回退键由 `adjust` 改名 `default`（与具体动作解耦）。历史消息不受影响：内联跳转芯片只认 `【稿件审阅 · …】` 表头，自定义动作存于 localStorage 也不涉及内置 id。
+- **CI 与发布流水线**：新增 `.github/workflows/ci.yml`（每次 push / PR：`npm ci` → `npm test`，并断言仓库内 `package/client.js` 与源码同步）与 `.github/workflows/release.yml`（手动触发，选 patch/minor/major：写版本号 → **要求 CHANGELOG 已有该节** → 重新构建产物 → 跑测试 → `npm publish` → 提交并打 `v<版本>` 标签 → 建 GitHub Release 并附 tgz）。门槛脚本 `tooling/changelog.mjs`；`package.json` 加 `publishConfig.access: "public"`（scoped 包发布不再需要 `--access public`）。
+
 ## 0.8.4 — 2026-12-31
 - **面板 ⚙ 显示插件版本**：设置视图底部新增「插件版本 v<x.y.z>」一行，反映**当前浏览器已加载**的那一份；版本号在构建时由 `package/package.json` 经 esbuild `define` 打进 `client.js`（与模块 id 同一真源，见 `src/client/version.ts`），并加了构建断言（包名与版本号都在产物里、无残留 define 占位符）。
 - **选区动作条改到所选文字下方**：原先默认浮在选区上方，与浏览器/手机自带的选区菜单（iOS 气泡、Android 操作条、Chrome 弹窗）撞位；现在默认在下（间距 8px），只有下方放不下时才翻到上方，两侧都放不下时贴着面板底部。位置计算抽成纯函数 `selbarPlacement`（4 个单测），并用实测宽高二次校正（本地化后按钮变长也不会溢出）。

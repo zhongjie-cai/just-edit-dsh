@@ -561,7 +561,7 @@ describe('panel mount', () => {
       expect(message).toContain(`【${t('prompt.tag')} · 扩写】`)
       expect(message).toContain('把下面选中的段落扩展到约三倍长度，保持叙事声音一致：')
       expect(message, 'custom instruction replaces the generic one').not.toContain(t('prompt.instruction').replace('{action}', '扩写'))
-      expect(message, 'unknown action ids fall back to the adjust constraint').toContain(t('prompt.constraint.adjust'))
+      expect(message, 'custom actions fall back to the default constraint').toContain(t('prompt.constraint.default'))
 
       await cleanup()
     } finally {
@@ -863,6 +863,30 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('offers 修改 / 增加 / 删除 on the bar: the middle one adds, not a second revise', async () => {
+    const restore = patchRects()
+    try {
+      const { host, t, flush, cleanup, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      const paragraph = host.querySelector('p[data-je-s="3"]')
+      const textNode = paragraph?.firstChild
+      if (paragraph === null || textNode === null) throw new Error('paragraph block not found')
+      const range = document.createRange()
+      range.setStart(textNode, 0)
+      range.setEnd(textNode, 4)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      await click(host.querySelector('.je-body') as HTMLElement, 'mouseup')
+      const bar = host.querySelector('.je-selbar')
+      const labels = Array.from(bar!.querySelectorAll('button')).map(b => b.textContent)
+      expect(labels).toEqual([t('action.modify'), t('action.insert'), t('action.delete')])
+      await cleanup()
+    } finally {
+      restore()
+    }
+  })
+
   it('anchors the selection action bar below the text, clear of native selection UI', async () => {
     const restore = patchRects()
     try {
@@ -961,7 +985,7 @@ describe('panel mount', () => {
     const copy = {
       tag: t('prompt.tag'), file: t('prompt.file'), lines: t('prompt.lines'),
       instruction: 'instr', quoteStart: '«', quoteEnd: '»',
-      descriptionLabel: 'desc', emptyDescription: '', constraints: { adjust: 'c' },
+      descriptionLabel: 'desc', emptyDescription: '', constraints: { default: 'c' },
     }
     const text = buildReviewMessage({
       action: { id: 'modify', labelKey: 'action.modify', label: '修改' }, actionLabel: '修改',

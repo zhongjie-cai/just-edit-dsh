@@ -158,7 +158,7 @@ locales.ts      zh/en 文案键
 
 动作语义（模板顶部注释行同步变化）：
 - 修改：按描述改写该段；无描述时由 agent 判断如何改进；
-- 调整：语气/结构/衔接的微调，不改事实内容；
+- 增加：在所选位置补写新内容（不改写、不删去其它段落）。原「调整」与「修改」语义重叠，0.8.5 起替换为「增加」；
 - 删除：移除该段（若需上下文衔接，可合并相邻句），无描述时直接删。
 
 消息是**普通用户消息**，因此天然支持：fork/resume 重放、对话流可见、其他插件（状态/审批）无感兼容。
@@ -177,7 +177,7 @@ locales.ts      zh/en 文案键
 ├───────────────────────────────────────────────┤
 │                                               │
 │   # 第一章 …（类 Word 排版正文）                │
-│   ┌ 修改  调整  删除 ┐   ← 选区动作条           │
+│   ┌ 修改  增加  删除 ┐   ← 选区动作条（选区下方）  │
 │                                               │
 ├───────────────────────────────────────────────┤
 │ 队列中 2 条本面板请求         [已更新 · 刚刚]    │ ← 跟进提示（浮层）
@@ -256,7 +256,7 @@ locales.ts      zh/en 文案键
 | D16 steer 开关 | 对话框「发送方式：排队/打断」；`session.prompt(items, 'queue' \| 'steer')` | 官方 client 放置规则（`client/sessions/session.ts:246`）：空闲时 steer 退回普通发送 → 面板在 `running=false` 时禁用打断按钮并在发送时强制 queue；选择持久化于 localStorage（全局，不分会话） |
 | D17 `.txt` | 列举扩展名加 `txt`；渲染用 `plainTextBlocks`（每非空行一个 paragraph 块） | 行锚点 `data-je-s` 与源行一一对应，引区精确；不做 Markdown 块语法解析 |
 | D18 列表搜索 | 客户端过滤（`path` 小写子串），列表头输入框 + `命中/总数` | 走查已缓存全列表，无需 search 契约 |
-| D19 自定义动作 | 面板「⚙」编辑器，`{id,label,instruction}` 存 localStorage；动作条在内置三项后追加；instruction 替换消息模板中的 instruction 行，约束回退 `adjust` | 原计划的 Host Config 路线放弃：`Config` 无公开的 client 读面（`dsh-config-editor` 直接写 profile YAML、`settings` remote 是 settings 域），桥接需要自建 Remote 服务，收益不匹配成本 |
+| D19 自定义动作 | 面板「⚙」编辑器，`{id,label,instruction}` 存 localStorage；动作条在内置三项后追加；instruction 替换消息模板中的 instruction 行，约束回退 `default` | 原计划的 Host Config 路线放弃：`Config` 无公开的 client 读面（`dsh-config-editor` 直接写 profile YAML、`settings` remote 是 settings 域），桥接需要自建 Remote 服务，收益不匹配成本 |
 | D20 键盘可达 | `selectionchange`（150ms 防抖）也驱动动作条；dismissal 记录选区指纹防重开；对话框焦点陷阱（Tab 循环 + 关闭后焦点归还） | 无需鼠标即可 选区→动作条→对话框→发送 |
 | D21 `review_request` 工具 | 宿主半区注册零依赖纯对象 `ToolDefinition`（`parameters`/`output.schema` 直接写 JSON Schema）；输出即面板同款结构块文本；不写文件、不加自定义会话事件 | `ctx.tools.register(assertToolDefinition)` 只要求 `output:{schema,render}`（`dsh-tools/src/entries.ts:40`）；不 import `dsh-tools`/`schemastery` 是因 junction 安装形态下 Node resolution 在链接处失败（rc.5 桌面 profile 实测 -4094）；dsh-go 无宿主 JS 时优雅降级（仅工具不注册） |
 | 聊天流卡片（已做） | Client 半区注册 `tool.call.toolview` keyed slot（`key: 'review_request'`），把该工具调用渲染为专属审阅卡片（动作徽标 + 文件链接 + note/quote），点击文件链接经 `openTab` 跳转审阅面板并定位行（无面板能力时回退 `openFile`），args 流式缺字段独立降级；未加载本 Client 的界面回退到 Host `presentCall` 的 generic 卡片 + render 文本 | 官方 `dsh-client-ui-tool` 同款机制（`ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({key:'todo_write'…}))`），`block.args.text/number` 读流式参数。**面板内的独立卡片仍未做**：那需要把请求 fold 成会话 projection（`sessionProjections.register` 要求真 Zod schema），与 Host 半区"零 import"约束冲突（伪造 Zod 会危及会话持久化/回放，风险不对称）；列为未来项 |
