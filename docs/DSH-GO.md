@@ -58,8 +58,13 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 当前状态（按项）：
 
 - **已在真实 GUI 里人工确认**（官方 `dsh web` 宿主，非 DSH Go 内）：1、2、3、6、7、8、9、10，以及 11 的相对链接与 `shot.png → 内置预览`。
+- **运行时实证（无需驱动界面，2026-12-31）**：
+  - 宿主侧条目在册：`Config.listConfigs name=@zhongjie-cai/just-edit-review` → `id: include:just-edit-review`、`patchId: just-edit-review`（`status: absent` = 未声明 Config schema，符合我们的零配置姿态）。
+  - 客户端插槽在位：`Slots.listSubTree root=plugins.row.config` → occupant key `@zhongjie-cai/just-edit-review#just-edit-review`，**`active: true`** ⇒ 插件详情页「设置」入口确实存在（第 10 项的插件页那一半）。
+  - DSH Go 已连上本机宿主（顶栏「已连接 · 这台电脑」）且**未另起 `dsh web`**：它把 `:3080` 识别为外部实例 ⇒ 同 profile 的插件天然被带上（第 1 项的加载路径）。
+  - 令牌形态：DSH Go 托管的实例把带 token 的 launch URL 写进 `~/.dsh-go/agents/dsh/web.log`（每次启动重写）；本机用户自启的宿主目录下**没有** `~/.dsh/web.token` 文件 ⇒ 令牌只随启动分发，进程重启即换（第 5 节的 SSH token-file 方案是给远端重连用的）。
 - **仅自动化覆盖（62 个测试），尚未在 GUI 里人工确认**：4（实时跟随，早前确认过、0.4.0 迁移后未复看）、5（选中→发送主循环，早前确认）、11 的 `#锚点` 与重复标题/容错匹配。
-- **待在 DSH Go 内复测**：以上全部（尤其 WebView/手机版面下的 1、10、12）——机制上应当一致，但"同构"应实测为准，别把推断当结论。
+- **待在 DSH Go 的 WebView 视图内复测**：1、3、8、10（用户侧 2 分钟检查）——DSH Go 的**原生**视图已实测确认不渲染面板（Flutter，可访问性树只有 `FLUTTERVIEW`），符合降级设计；WebView 那侧机制上同源（同一个 `dsh web` 与 profile），但"同构"仍应以实测为准。
 - **需要环境才能测**：12（启用 `@deepseek-ai/dsh-client-ui-exec-host` + 真实执行主机）。
 
 ## 4. 边界与降级
