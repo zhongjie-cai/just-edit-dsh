@@ -41,7 +41,7 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react5 = require("react");
+var import_react6 = require("react");
 
 // package/src/client/locales.ts
 var NS = "justEditReview";
@@ -921,10 +921,10 @@ function createStore(deps) {
     changedRanges: [],
     watching: false
   };
-  const listeners = /* @__PURE__ */ new Set();
+  const listeners2 = /* @__PURE__ */ new Set();
   const publish = (patch) => {
     state = { ...state, ...patch };
-    for (const l of listeners) l();
+    for (const l of listeners2) l();
   };
   let disposed = false;
   let listRun = 0;
@@ -1108,9 +1108,9 @@ function createStore(deps) {
   return {
     getSnapshot: () => state,
     subscribe: (listener) => {
-      listeners.add(listener);
+      listeners2.add(listener);
       return () => {
-        listeners.delete(listener);
+        listeners2.delete(listener);
       };
     },
     refreshList: () => {
@@ -1137,7 +1137,7 @@ function createStore(deps) {
       clearTimeout(watchDebounce);
       clearTimeout(flashTimer);
       clearTimeout(scrollTimer);
-      listeners.clear();
+      listeners2.clear();
     }
   };
 }
@@ -1211,6 +1211,7 @@ function buildReviewMessage(input) {
 // package/src/client/settings.ts
 var REPLACE_KEY = "just-edit-review:replace";
 var replacePreview = false;
+var listeners = /* @__PURE__ */ new Set();
 function loadReplacePreview() {
   try {
     replacePreview = localStorage.getItem(REPLACE_KEY) === "1";
@@ -1229,6 +1230,13 @@ function setReplacePreview(value) {
     else localStorage.removeItem(REPLACE_KEY);
   } catch {
   }
+  for (const listener of listeners) listener();
+}
+function subscribeReplace(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 var lastShiftClickAt = 0;
 function noteShiftClick() {
@@ -1394,6 +1402,7 @@ function ReviewPanel(props) {
     setReplacePreview(on);
     setReplace(on);
   };
+  (0, import_react2.useEffect)(() => subscribeReplace(() => setReplace(getReplacePreview)), []);
   const dialogRef = (0, import_react2.useRef)(null);
   const prevFocus = (0, import_react2.useRef)(null);
   const toastTtl = 2600;
@@ -1929,6 +1938,34 @@ function ReviewJumpChip({ node, raw }) {
   );
 }
 
+// package/src/client/plugin-settings.tsx
+var import_react5 = __toESM(require("react"), 1);
+var ROW = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
+var BUTTON = {
+  padding: "2px 10px",
+  fontSize: 12,
+  color: "inherit",
+  background: "transparent",
+  border: "1px solid var(--dsw-alias-border-color, rgba(255, 255, 255, 0.2))",
+  borderRadius: 999,
+  cursor: "pointer"
+};
+var BUTTON_ON = {
+  ...BUTTON,
+  background: "var(--dsw-alias-primary-bg-color, #247bbf)",
+  color: "#fff",
+  boxShadow: "inset 0 0 0 1px var(--dsw-alias-primary-bg-color, #247bbf)"
+};
+var HINT = { fontSize: 12, opacity: 0.7, lineHeight: 1.5 };
+function PluginSettings({ t, view }) {
+  const [replace, setReplace] = (0, import_react5.useState)(getReplacePreview);
+  (0, import_react5.useEffect)(() => subscribeReplace(() => setReplace(getReplacePreview())), []);
+  if (view === "summary") {
+    return /* @__PURE__ */ import_react5.default.createElement("span", { style: HINT }, `${t("settings.replace")}: ${replace ? t("settings.on") : t("settings.off")}`);
+  }
+  return /* @__PURE__ */ import_react5.default.createElement("div", { style: { display: "grid", gap: 6 } }, /* @__PURE__ */ import_react5.default.createElement("div", { style: ROW }, /* @__PURE__ */ import_react5.default.createElement("span", null, t("settings.replace")), /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", style: replace ? BUTTON : BUTTON_ON, onClick: () => setReplacePreview(false) }, t("settings.off")), /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", style: replace ? BUTTON_ON : BUTTON, onClick: () => setReplacePreview(true) }, t("settings.on"))), /* @__PURE__ */ import_react5.default.createElement("div", { style: HINT }, t("settings.replaceHint")));
+}
+
 // package/src/client/index.ts
 var REVIEW_ID = "@local/just-edit-review";
 var REVIEW_KIND = "just-edit-review";
@@ -1947,10 +1984,10 @@ function apply(ctx) {
     return () => document.removeEventListener("click", onClick, true);
   }, "just-edit-review: shift-click tracker");
   const deps = { remote: ctx.remote.workspaceFiles, sessions: ctx.sessions };
-  const Panel = (props) => (0, import_react5.createElement)(
+  const Panel = (props) => (0, import_react6.createElement)(
     PanelBoundary,
     { t },
-    (0, import_react5.createElement)(ReviewPanel, { ...props, deps })
+    (0, import_react6.createElement)(ReviewPanel, { ...props, deps })
   );
   let openReviewTab;
   try {
@@ -2035,7 +2072,17 @@ function apply(ctx) {
     name: "tool.call.toolview",
     key: "review_request",
     locale: NS
-  }, (props) => (0, import_react5.createElement)(ReviewRequestCard, { ...props, openReview: openReviewTab }))), "just-edit-review: review card");
+  }, (props) => (0, import_react6.createElement)(ReviewRequestCard, { ...props, openReview: openReviewTab }))), "just-edit-review: review card");
+  ctx.effect(() => {
+    try {
+      return ctx.slots.inject("plugins.row.config", () => ctx.slots.register({
+        name: "plugins.row.config",
+        key: "@local/just-edit-review#just-edit-review"
+      }, (props) => (0, import_react6.createElement)(PluginSettings, { t, view: props?.view ?? "page" })));
+    } catch {
+      return void 0;
+    }
+  }, "just-edit-review: plugin settings");
   ctx.effect(() => {
     const marker = `\u3010${t("prompt.tag")} \xB7 `;
     const rule = {

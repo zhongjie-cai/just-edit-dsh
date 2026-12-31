@@ -9,7 +9,7 @@ import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
 import { parseFileResource, relativizePath, sessionWorkingDirectory } from './fs.ts'
-import { getReplacePreview, setReplacePreview } from './settings.ts'
+import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
 export interface PanelDeps {
@@ -231,6 +231,8 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [showActions, setShowActions] = useState(false)
   const [replace, setReplace] = useState(getReplacePreview)
   const toggleReplace = (on: boolean): void => { setReplacePreview(on); setReplace(on) }
+  // The plugin detail page edits the same flag; keep this switch in step.
+  useEffect(() => subscribeReplace(() => setReplace(getReplacePreview)), [])
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
 

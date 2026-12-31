@@ -10,6 +10,7 @@
 /** When true, the panel takes over every `.md`/`.txt` file open across the product. */
 const REPLACE_KEY = 'just-edit-review:replace'
 let replacePreview = false
+const listeners = new Set<() => void>()
 
 /** Read the persisted takeover flag into the module value (call once at activation). */
 export function loadReplacePreview(): boolean {
@@ -28,6 +29,14 @@ export function setReplacePreview(value: boolean): void {
     if (value) localStorage.setItem(REPLACE_KEY, '1')
     else localStorage.removeItem(REPLACE_KEY)
   } catch { /* storage best-effort */ }
+  // Keep every surface (panel gear, plugin settings page) in step.
+  for (const listener of listeners) listener()
+}
+
+/** Observe takeover-flag changes from any surface. */
+export function subscribeReplace(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
 }
 
 /**

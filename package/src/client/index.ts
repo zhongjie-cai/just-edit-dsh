@@ -13,6 +13,7 @@ import { PanelBoundary, ReviewPanel } from './panel.tsx'
 import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
+import { PluginSettings } from './plugin-settings.tsx'
 import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkingDirectory } from './fs.ts'
 import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
@@ -160,6 +161,20 @@ export function apply(ctx: any): void {
   ctx.effect(() => ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
     name: 'tool.call.toolview', key: 'review_request', locale: NS,
   }, (props: any) => createElement(ReviewRequestCard, { ...props, openReview: openReviewTab }))), 'just-edit-review: review card')
+
+  // The plugin detail page's 设置 tab: registering this keyed slot is what makes
+  // the row carry configuration (the page's ledger follows the slot). Keyed by
+  // `<package name>#<row id>` as the patch declares the row.
+  ctx.effect(() => {
+    try {
+      return ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+        name: 'plugins.row.config', key: '@local/just-edit-review#just-edit-review',
+      }, (props: any) => createElement(PluginSettings, { t, view: props?.view ?? 'page' })))
+    } catch {
+      // Compositions without the Plugins page slot: nothing to add.
+      return undefined
+    }
+  }, 'just-edit-review: plugin settings')
 
   // Turn the header line of a review-request message the panel sent into a
   // clickable node (key `REVIEW_TEXT_KEY`), so the message itself jumps to the

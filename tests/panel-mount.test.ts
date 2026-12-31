@@ -85,6 +85,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
   const menuContribs: any[] = []
+  const slotEntries: Array<{ options: any; component: any }> = []
   let nav: { revision: number; params?: unknown; address?: string } = { revision: 0 }
   let tabDef: any
   const ctx = {
@@ -103,6 +104,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     slots: {
       inject: (_slot: string, cb: () => unknown) => { cb(); return () => undefined },
       register: (options: any, component: any) => {
+        slotEntries.push({ options, component })
         if (options.name === 'sidebar.right.pane.tab') Panel = component
         if (options.name === 'tool.call.toolview' && options.key === 'review_request') ReviewCard = component
         if (options.name === 'conversation.user.text.node' && options.key === 'just-edit-review') JumpChip = component
@@ -172,7 +174,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef, menuContribs }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef, menuContribs, slotEntries }
 }
 
 /** Open the list and the only manuscript. */
@@ -671,7 +673,7 @@ describe('panel mount', () => {
   it('the manuscript claim respects the takeover flag and a Shift-click', async () => {
     const { setReplacePreview, noteShiftClick } = await import('../package/src/client/settings.ts')
     setReplacePreview(false)
-    const { cleanup, tabDef } = await mountPanel()
+    const { cleanup, act, tabDef } = await mountPanel()
     const md = 'dsh-resource://file/session/s1/home/x.md'
     // Flag off, no Shift: manuscripts stay with the built-in preview.
     expect(tabDef.canOpen(md)).toBe(false)
@@ -680,10 +682,10 @@ describe('panel mount', () => {
     expect(tabDef.canOpen(md)).toBe(true)
     expect(tabDef.canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
     // Flag on: manuscripts are taken over globally; non-manuscripts never are.
-    setReplacePreview(true)
+    await act(async () => { setReplacePreview(true) })
     expect(tabDef.canOpen('dsh-resource://file/session/s1/home/notes.txt')).toBe(true)
     expect(tabDef.canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
-    setReplacePreview(false)
+    await act(async () => { setReplacePreview(false) })
     await cleanup()
   })
 
@@ -699,6 +701,44 @@ describe('panel mount', () => {
     actions[0].run()
     expect(openedTabs[openedTabs.length - 1]).toEqual({ kind: 'just-edit-review', params: { file: 'novel/ch01.md', line: 5 } })
     expect(contribution.resolve({ sessionId: 's1', path: '/w/photo.png' })).toEqual([])
+    await cleanup()
+  })
+
+  it('the plugin settings page carries the takeover switch and drives the claim', async () => {
+    const { setReplacePreview, getReplacePreview } = await import('../package/src/client/settings.ts')
+    setReplacePreview(false)
+    const { host, t, cleanup, act, click, slotEntries, tabDef } = await mountPanel()
+
+    const entry = slotEntries.find(e => e.options.name === 'plugins.row.config')
+    expect(entry, 'a plugins.row.config entry is what makes the row carry settings').toBeTruthy()
+    expect(entry.options.key, 'keyed by <package>#<row id> as the patch declares').toBe('@local/just-edit-review#just-edit-review')
+
+    // Render the contributed page form.
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const { createRoot } = await import('react-dom/client')
+    const root2 = createRoot(host2)
+    await act(async () => { root2.render(React.createElement(entry.component, { view: 'page' })) })
+    expect(host2.textContent).toContain(t('settings.replace'))
+    const on = Array.from(host2.querySelectorAll('button')).find(b => b.textContent === t('settings.on'))!
+    await click(on)
+    expect(getReplacePreview(), 'the plugin page writes the shared flag').toBe(true)
+    expect(tabDef.canOpen('dsh-resource://file/session/s1/home/x.md'), 'manuscripts taken over globally').toBe(true)
+
+    // The panel's gear switch follows without a remount.
+    const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('settings.title'))!
+    await click(gear)
+    expect(Array.from(host.querySelectorAll('.je-seg-on')).map(b => b.textContent)).toContain(t('settings.on'))
+
+    // The summary view is a one-liner for the row card.
+    await act(async () => { root2.unmount() })
+    const root3 = createRoot(host2)
+    await act(async () => { root3.render(React.createElement(entry.component, { view: 'summary' })) })
+    expect(host2.textContent).toContain(t('settings.on'))
+    await act(async () => { root3.unmount() })
+    host2.remove()
+
+    await act(async () => { setReplacePreview(false) })
     await cleanup()
   })
 
