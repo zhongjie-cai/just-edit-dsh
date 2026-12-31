@@ -49,7 +49,7 @@ function makeRemote() {
 }
 
 /** Mount the registered panel; returns handles for driving and cleanup. */
-async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
+async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean }) {
   const { zh } = await import('../package/src/client/locales.ts')
   const { apply } = await import('../package/src/client/index.ts')
   const t = (k: string) => zh[k] ?? k
@@ -87,6 +87,14 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>) {
         },
       }),
     },
+  }
+  // Faithfully model the real Cordis context: reading a service that is not in
+  // `inject` THROWS an AccessError (it does not return undefined). Without this
+  // the fake would hide the very bug that once killed the whole client apply.
+  if (opts?.noSidebar === true) {
+    Object.defineProperty(ctx, 'sidebarRight', {
+      get() { throw new Error('cannot get property "sidebarRight" without inject') },
+    })
   }
   apply(ctx)
   if (Panel === undefined) throw new Error('panel component was not registered')
@@ -569,6 +577,31 @@ describe('panel mount', () => {
 
     expect(host.querySelector('h1')?.textContent).toBe('第一章')
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
+    await cleanup()
+  })
+
+  it('survives a host with no right Sidebar: card + panel still register, the card falls back to the editor', async () => {
+    // The Cordis context throws when `apply` reads ctx.sidebarRight here. This
+    // once aborted the whole activation and silently killed the review card.
+    const { t, cleanup, click, act, ReviewCard, openedTabs } = await mountPanel(undefined, { noSidebar: true })
+
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const { createRoot } = await import('react-dom/client')
+    const root2 = createRoot(host2)
+    const opened: Array<[string, unknown]> = []
+    const block = { args: { text: (key: string) => (key === 'file' ? 'novel/ch01.md' : null), number: () => null } }
+    await act(async () => {
+      root2.render(React.createElement(ReviewCard as any, { block, t, openFile: (p: string, o: unknown) => opened.push([p, o]) }))
+    })
+    expect(host2.querySelector('.je-reviewcard-tag')?.textContent).toBe(t('card.title'))
+    const fileBtn = host2.querySelector('.je-reviewcard-file') as HTMLButtonElement
+    await click(fileBtn)
+    expect(openedTabs, 'no panel opener without the Sidebar service').toHaveLength(0)
+    expect(opened).toEqual([['novel/ch01.md', undefined]])
+
+    await act(async () => { root2.unmount() })
+    host2.remove()
     await cleanup()
   })
 })

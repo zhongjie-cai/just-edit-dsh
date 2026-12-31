@@ -1789,15 +1789,21 @@ function apply(ctx) {
     { t },
     (0, import_react5.createElement)(ReviewPanel, { ...props, deps })
   );
-  const sidebarRight = ctx.sidebarRight;
-  const openReviewTab = typeof sidebarRight?.openTab === "function" ? (params) => {
-    try {
-      sidebarRight.openTab(REVIEW_KIND, { params });
-      return true;
-    } catch {
-      return false;
+  let openReviewTab;
+  try {
+    const sidebarRight = ctx.sidebarRight;
+    if (typeof sidebarRight?.openTab === "function") {
+      openReviewTab = (params) => {
+        try {
+          sidebarRight.openTab(REVIEW_KIND, { params });
+          return true;
+        } catch {
+          return false;
+        }
+      };
     }
-  } : void 0;
+  } catch {
+  }
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
     kind: REVIEW_KIND,

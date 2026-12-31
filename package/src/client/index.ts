@@ -42,21 +42,27 @@ export function apply(ctx: any): void {
 
   // Cross-opener for the chat card: the right-Sidebar service can open this
   // tab's page kind with navigation params, which the panel turns into
-  // "open this manuscript, reveal this line". The service is read defensively
-  // (not added to `inject`) so a composition without it degrades to the
-  // generic editor open instead of taking the whole plugin down.
-  const sidebarRight: any = (ctx as any).sidebarRight
-  const openReviewTab: ((params: { file: string; line?: number }) => boolean) | undefined =
-    typeof sidebarRight?.openTab === 'function'
-      ? (params) => {
-          try {
-            sidebarRight.openTab(REVIEW_KIND, { params })
-            return true
-          } catch {
-            return false
-          }
+  // "open this manuscript, reveal this line". Read it through try/catch: the
+  // Cordis context throws an AccessError for a service not declared in
+  // `inject`, and that must not abort the whole activation (the panel and the
+  // review card still register) when the host has no right Sidebar.
+  let openReviewTab: ((params: { file: string; line?: number }) => boolean) | undefined
+  try {
+    const sidebarRight: any = (ctx as any).sidebarRight
+    if (typeof sidebarRight?.openTab === 'function') {
+      openReviewTab = (params) => {
+        try {
+          sidebarRight.openTab(REVIEW_KIND, { params })
+          return true
+        } catch {
+          return false
         }
-      : undefined
+      }
+    }
+  } catch {
+    // No right Sidebar in this composition; the review card falls back to the
+    // generic editor open.
+  }
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: REVIEW_ID,
