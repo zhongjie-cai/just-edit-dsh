@@ -4,16 +4,25 @@
 
 ## 1. DSH Go 的运行模型（为什么不需要适配）
 
-DSH Go 是 Flutter 桌面/移动客户端，它**不内置 DSH**，而是**拉起并监管你自己安装的 `dsh`**，再把官方 Web GUI 嵌进 WebView：
+DSH Go 是 Flutter 桌面/移动客户端（"Go" 与 Go 语言无关）。它有**两种引擎形态，版本门槛不同**：① 移动端**本机引擎**把官方 DSH 随 App 打包并**钉在 `0.3.0-rc.2`**（`runtime/locks/dsh-0.3.0-rc.2/`，按 sha256 校验；其自有 bridge 与示例插件一律 `engines.dsh: <0.4.0-0`）；② **桌面 "This computer" / SSH** 不内置 DSH，而是解析或安装**你自己装的 `dsh`** 并拉起它，再把官方 Web GUI 嵌进 WebView。下面②的证据：
 
 - 启动命令：`dsh web --patch <自己的 hive.yml> --host 127.0.0.1 --port 0 --no-open`，**不带 `--profile`** ⇒ 使用 DSH 的默认 profile（Windows/Linux 上 `dsh web` 即 `~/.dsh/profiles/web`）。
   证据：`~/.dsh-go/host/versions/<hash>/lib/dsh.js:517-522`；`dsh` 的可执行文件由 `findDsh` 在 PATH 与 npm/pnpm/volta/scoop/winget/mise/bun 等常见目录里解析（同文件 `:46-107`、`:126-136`）。
+- 桌面没装 DSH 时它会 `npm i -g @deepseek-ai/dsh@latest` 装一个（`runtime/agent-host/lib/dsh.js` 里 `PACKAGE = '@deepseek-ai/dsh'` + `installPackages(..., { global: true })`）⇒ 版本由 npm 最新决定。
 - 它自己也往 DSH 里插一个 Host 插件（`dsh-go-hive` → `web-hive-plugin.js`），对 DSH Desktop 则直接改 `~/.dsh/profiles/desktop/cordis.patch.yml`（`lib/desktop-hive.js:48-52`）。可见它完全走 DSH 标准扩展面——我们走的是同一个面。
 - WebView 里跑的就是**官方 Web 前端**：它自带的只是 DOM 垫片（`data/flutter_assets/assets/web/dsh_web_*.js`，选择器是官方的 `[data-slot="main"]`、`[data-slot="rightbar"] button[data-sidebar-right-toggle]`）⇒ `window.__ModuleLoader__` + `/plugins/<包名>/client.js` + slots 体系照常工作，本插件的右侧栏面板、聊天卡片、内联芯片、右键菜单项都能渲染。
 
 ## 2. 安装（三选一）
 
-前提：DSH Go 会解析到的那份 `dsh` 版本必须落在插件声明的 `engines.dsh`（当前 `^0.4.0-rc.2`）里。检查：
+### 1b 版本门槛：要覆盖移动端得先选一条路
+
+本插件依赖 0.4.0-alpha.2 起才有的绝对 `WorkspaceLocation` 契约（0.3 收的是裸路径字符串），同一份代码不可能在 0.3 与 0.4 上都正确：
+
+- **A（当前姿态）**：只保证 0.4.x 宿主（桌面 / SSH 到装了 0.4 的机器）。移动端等 DSH Go 的引擎锁升到 0.4 后自然可装。
+- **B（0.3 兼容分支）**：为 0.3 出一条分支（`engines.dsh: ^0.3.0-rc.2 <0.4`）：`fs.ts` 退回裸路径、去掉 `?host=`/`hostId`（0.3 没有执行主机坐标）、避开 0.4 才有的面。代价：两套构建与测试矩阵。
+- **C（运行时特性探测）**：一份代码探测契约形态（先按 `{ path }` 调一次 `stat`，遇校验类错误退回裸路径）。代价：依赖错误语义、多一次探测，且必须在真 0.3 宿主上实测过才可信。
+
+前提（走桌面/SSH）：DSH Go 解析到的那份 `dsh` 版本必须落在插件声明的 `engines.dsh`（当前 `^0.4.0-rc.2`）里。检查：
 
 ```powershell
 dsh --version                      # DSH Go 会用的那一个（PATH/常见安装目录里第一个命中的）
@@ -21,10 +30,13 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 ```
 
 1. **本仓库开发循环（已验证）**：`node build.mjs && node sync.mjs`（把产物写进 `~/.dsh/profiles/web/node_modules/@zhongjie-cai/just-edit-review`），再用插件管理重组（`set_plugin include:just-edit-review false→true`），浏览器 Ctrl+R。DSH Go 拉起的 `dsh web` 用同一个 profile ⇒ 自动带上插件。
-2. **插件页安装（给最终用户）**：DSH Go 的"官方 Web UI"视图 → 设置/插件 → 已安装 → 添加插件 → 指定本仓库的 tarball：`package/local-just-edit-review-<version>.tgz`（打包：在 `package/` 下 `npm pack`）。
-3. **让 agent 装**：对 DSH 会话里的 agent 说"安装 `file:<绝对路径>/local-just-edit-review-<ver>.tgz` 这个插件包"（它用 `plugin_manager.install_bundle`，与本仓库流程一致）。
+2. **插件页安装（给最终用户）**：DSH Go 的"官方 Web UI"视图 → 设置/插件 → 已安装 → 添加插件 → 指定 tarball：`package/zhongjie-cai-just-edit-review-<version>.tgz`（打包：在 `package/` 下 `npm pack`）。移动端本机引擎同样支持 "Import from a local file"（吃 `npm pack` 的 tgz）与插件市场安装。
+3. **让 agent 装**：对 DSH 会话里的 agent 说"安装 `file:<绝对路径>/zhongjie-cai-just-edit-review-<ver>.tgz` 这个插件包"（它用 `plugin_manager.install_bundle`，与本仓库流程一致）。
+4. **宿主 CLI**：在宿主机器上 `dsh plugin --profile web add <目录或包名>`（目录形式是链接安装；改动后需 Restart 引擎/宿主生效）。
 
-> 如果 DSH Go 是通过网关/SSH 连到**另一台机器上的 DSH Host**，插件要装到**那台机器**上该 Host 使用的 profile；DSH Go 本机不需要装任何东西。
+> 如果 DSH Go 是通过网关/SSH/DSH Remote 连到**另一台机器上的 DSH Host**，插件要装到**那台机器**上该 Host 使用的 profile；DSH Go 本机不需要装任何东西。**HarmonyOS 本机引擎**与 **DSH Remote 中继宿主**不能在 App 里安装/卸载插件，只能预装在宿主上再开关；Safe mode 启动的引擎不带插件。
+
+> SSH 连接下 `dsh web` 重启会换 launch token：DSH Go 支持把凭据指向宿主上的 **token 文件**（`~/.dsh/web.token`，经 SFTP 每次连接重读），比手工粘 URL 稳。
 
 ## 3. 实机验证清单（在 DSH Go 的官方 Web UI 视图里）
 

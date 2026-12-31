@@ -1,4 +1,4 @@
-﻿# 设计文档：just-edit 审阅体验 → DSH 插件
+# 设计文档：just-edit 审阅体验 → DSH 插件
 
 > 对应需求：[REQUIREMENTS.md](./REQUIREMENTS.md) · 目标宿主：DSH Web GUI `0.4.0-rc.2` · 兼容目标：DSH Go（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)，见 §9 与 [DSH-GO.md](./DSH-GO.md)）
 
@@ -210,7 +210,14 @@ locales.ts      zh/en 文案键
 
 ## 9. DSH Go 兼容矩阵
 
-**已确认（本机实测，2025-12-31，Windows）**：dsh-go = **[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)（DSH Go）**——Flutter 桌面/移动社区客户端（`dsh_go.exe` + `data/app.so`，自带 `data/node/node.exe`）。它**不内置 DSH 运行时**，而是**拉起并监管用户自己安装的 `dsh`**：
+**已确认（本机实测 + 仓库调研，2025-12-31）**：dsh-go = **[ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go)（DSH Go，注意大小写）**——Flutter 桌面/移动社区客户端（`dsh_go.exe` + `data/app.so`，自带 `data/node/node.exe`；名字里的 "Go" 与 Go 语言无关）。它**不是单一形态**，引擎分两类，版本门槛完全不同：
+
+| 引擎 | DSH 来源 | 版本 | 对本插件的含义 |
+|---|---|---|---|
+| **移动端本机引擎**（Android/iOS/HarmonyOS） | 随 App 打包：`runtime/build-runtime.sh` 按 `runtime/locks/dsh-0.3.0-rc.2/package.json` 装官方 `@deepseek-ai/dsh`、打 160 行 `runtime/patches/*.diff`，产物按 sha256 进 assets（`tooling/check_runtime_bundle.py`） | **钉在 0.3.0-rc.2**（`runtime/locks/` 无 0.4.x；其示例插件一律 `engines.dsh: <0.4.0-0`） | 我们的 `^0.4.0-rc.2` 会被官方安装检查**拒绝**；且 0.4 的绝对 `WorkspaceLocation` 契约在 0.3 上不成立 ⇒ 要支持须分支或双支持（见 [DSH-GO.md](./DSH-GO.md)） |
+| **桌面 "This computer" / SSH 宿主** | 解析或安装**用户自己的** DSH：`findDsh`（PATH/npm/pnpm/volta/scoop…）或 `npm i -g @deepseek-ai/dsh@latest`；SSH 的 "Existing DSH" 连远端已装版本 | 跟随用户安装（本机即 0.4.0-rc.2） | 按普通 profile bundle 安装即可工作，无需适配（下述证据即此路径） |
+
+桌面侧的本机证据：
 
 - 启动命令：`dsh web --patch <hive.yml> --host 127.0.0.1 --port 0 --no-open`（`~/.dsh-go/host/versions/<hash>/lib/dsh.js:517-522`），`dsh` 由 `findDsh` 在 PATH 与 npm/pnpm/volta/scoop/winget/mise/bun 等常见安装位置里解析（同文件 `:46-107`、`:126-136`），Windows 的 npm `.cmd` 垫片走 shell。**没有 `--profile`** → 用 DSH 的默认 profile（本机即 `~/.dsh/profiles/web`）。
 - 它注入自己的 Host 插件：`~/.dsh-go/agents/dsh/hive.yml` → `insert: [{ id: dsh-go-hive, name: <agent-host>/lib/web-hive-plugin.js }]`；对 DSH Desktop 则直接往 `~/.dsh/profiles/desktop/cordis.patch.yml` 写同一条目（`lib/desktop-hive.js:48-52`）。
