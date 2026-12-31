@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mount tests: render the real panel (via apply's registered component) in
  * jsdom against a scripted workspaceFiles remote.
  * 1. Primary flow: list → pick a manuscript → rendered document + status.
@@ -822,7 +822,7 @@ describe('panel mount', () => {
 
     const entry = slotEntries.find(e => e.options.name === 'plugins.row.config')
     expect(entry, 'a plugins.row.config entry is what makes the row carry settings').toBeTruthy()
-    expect(entry.options.key, 'keyed by <package>#<row id> as the patch declares').toBe('@local/just-edit-review#just-edit-review')
+    expect(entry.options.key, 'keyed by <package>#<row id> as the patch declares').toBe('@zhongjie-cai/just-edit-review#just-edit-review')
 
     // Render the contributed page form.
     const host2 = document.createElement('div')

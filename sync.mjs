@@ -20,7 +20,9 @@ const root = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z
 const src = path.join(root, 'package')
 const profileIndex = process.argv.indexOf('--profile')
 const profile = profileIndex >= 0 ? process.argv[profileIndex + 1] : 'web'
-const dest = path.join(os.homedir(), '.dsh', 'profiles', profile, 'node_modules', '@local', 'just-edit-review')
+// The installed directory mirrors the package name (scoped names nest one level).
+const pkg = JSON.parse(await readFile(path.join(src, 'package.json'), 'utf8'))
+const dest = path.join(os.homedir(), '.dsh', 'profiles', profile, 'node_modules', ...pkg.name.split('/'))
 
 /** Runtime paths copied on sync; source/test files stay in the repo. */
 const SYNC_ITEMS = ['client.js', 'index.js', 'cordis.patch.yml', 'package.json', 'icon.svg', 'locale', 'docs']

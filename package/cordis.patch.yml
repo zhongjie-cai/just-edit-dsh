@@ -1,4 +1,4 @@
 - insert:
     - id: just-edit-review
-      name: '@local/just-edit-review'
+      name: '@zhongjie-cai/just-edit-review'
       config: {}

@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: "@local/just-edit-review",
+  id: "@zhongjie-cai/just-edit-review",
   factory(require) {
     const module = { exports: {} }; const exports = module.exports;
 
@@ -34,9 +34,11 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // package/src/client/index.ts
 var index_exports = {};
 __export(index_exports, {
+  PACKAGE_ID: () => PACKAGE_ID,
   REVIEW_ID: () => REVIEW_ID,
   REVIEW_KIND: () => REVIEW_KIND,
   REVIEW_TEXT_KEY: () => REVIEW_TEXT_KEY,
+  ROW_ID: () => ROW_ID,
   apply: () => apply,
   inject: () => inject
 });
@@ -2136,7 +2138,9 @@ function PluginSettings({ t, view }) {
 }
 
 // package/src/client/index.ts
-var REVIEW_ID = "@local/just-edit-review";
+var PACKAGE_ID = "@zhongjie-cai/just-edit-review";
+var ROW_ID = "just-edit-review";
+var REVIEW_ID = PACKAGE_ID;
 var REVIEW_KIND = "just-edit-review";
 var REVIEW_TEXT_KEY = "just-edit-review";
 var inject = ["slots", "locale", "uiConversation", "sidebarRight", "sidebarRightTabs", "contextMenus", "sessions", "remote", "remote.workspaceFiles"];
@@ -2260,8 +2264,9 @@ function apply(ctx) {
   ctx.effect(() => {
     try {
       return ctx.slots.inject("plugins.row.config", () => ctx.slots.register({
+        // Keyed `<package name>#<row id>`, exactly as the bundle's patch declares.
         name: "plugins.row.config",
-        key: "@local/just-edit-review#just-edit-review"
+        key: `${PACKAGE_ID}#${ROW_ID}`
       }, (props) => (0, import_react6.createElement)(PluginSettings, { t, view: props?.view ?? "page" })));
     } catch {
       return void 0;

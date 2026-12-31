@@ -1,9 +1,15 @@
 {
-  "name": "@local/just-edit-review",
-  "version": "0.7.3",
-  "private": true,
+  "name": "@zhongjie-cai/just-edit-review",
+  "version": "0.8.0",
   "type": "module",
   "description": "just-edit-style manuscript review panel for DeepSeek Harness: list and render workspace Markdown, select text, send structured edit requests to the agent, and follow live changes.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhongjie-cai/just-edit-dsh.git"
+  },
+  "bugs": { "url": "https://github.com/zhongjie-cai/just-edit-dsh/issues" },
+  "homepage": "https://github.com/zhongjie-cai/just-edit-dsh#readme",
+  "keywords": ["dsh", "deepseek-harness", "plugin", "markdown", "review", "manuscript"],
   "engines": {
     "dsh": "^0.4.0-rc.2"
   },

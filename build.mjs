@@ -11,11 +11,14 @@
  */
 import { build } from 'esbuild'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const pkgDir = path.join(root, 'package')
-const moduleId = '@local/just-edit-review'
+// The module id the browser loader registers is the published package name:
+// one source of truth, so renaming the bundle never leaves a stale id behind.
+const moduleId = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8')).name
 
 /** Import `*.css` as a JS module with the stylesheet text as default export. */
 const cssTextPlugin = {

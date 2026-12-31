@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Activation smoke test: execute the BUILT client.js through a simulated
  * ModuleLoader and a fake Cordis client context, asserting every registration
  * the panel relies on happens correctly. Catches wiring regressions
@@ -85,7 +85,7 @@ function activate() {
 describe('built client bundle activation', () => {
   it('registers dictionaries, tab type, and both slot bodies', () => {
     const r = activate()
-    expect(r.id).toBe('@local/just-edit-review')
+    expect(r.id).toBe('@zhongjie-cai/just-edit-review')
 
     // Service dependencies use the dot-vocabulary of the client runner. The
     // navigation face (sidebarRight) and the user-text registry (uiConversation)
@@ -99,7 +99,7 @@ describe('built client bundle activation', () => {
 
     expect(r.tabDefs).toHaveLength(1)
     const def = r.tabDefs[0]
-    expect(def.id).toBe('@local/just-edit-review')
+    expect(def.id).toBe('@zhongjie-cai/just-edit-review')
     expect(def.kind).toBe('just-edit-review')
     expect(def.priority).toBe('extension')
     // The tab-chip title comes from this thunk (the title seat is not overridden).
@@ -117,7 +117,7 @@ describe('built client bundle activation', () => {
 
     const names = r.slotRegs.map(s => [s.slot, s.reg.name, s.reg.key])
     expect(names).toEqual(expect.arrayContaining([
-      ['sidebar.right.pane.tab', 'sidebar.right.pane.tab', '@local/just-edit-review'],
+      ['sidebar.right.pane.tab', 'sidebar.right.pane.tab', '@zhongjie-cai/just-edit-review'],
       // The chat-tool review card and the in-message jump chip.
       ['tool.call.toolview', 'tool.call.toolview', 'review_request'],
       ['conversation.user.text.node', 'conversation.user.text.node', 'just-edit-review'],

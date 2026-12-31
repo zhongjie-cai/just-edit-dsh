@@ -17,8 +17,14 @@ import { PluginSettings } from './plugin-settings.tsx'
 import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkspace } from './fs.ts'
 import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
+/** Published bundle identity; one place to change when the npm name changes. */
+export const PACKAGE_ID = '@zhongjie-cai/just-edit-review'
+
+/** The patch row id this bundle inserts (also the plugin-manager entry id). */
+export const ROW_ID = 'just-edit-review'
+
 /** Implementation identity: unique across the tab system; also the seat key. */
-export const REVIEW_ID = '@local/just-edit-review'
+export const REVIEW_ID = PACKAGE_ID
 
 /** Kind discriminator for tabs of this type (page type: opened from the guide). */
 export const REVIEW_KIND = 'just-edit-review'
@@ -178,7 +184,8 @@ export function apply(ctx: any): void {
   ctx.effect(() => {
     try {
       return ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-        name: 'plugins.row.config', key: '@local/just-edit-review#just-edit-review',
+        // Keyed `<package name>#<row id>`, exactly as the bundle's patch declares.
+        name: 'plugins.row.config', key: `${PACKAGE_ID}#${ROW_ID}`,
       }, (props: any) => createElement(PluginSettings, { t, view: props?.view ?? 'page' })))
     } catch {
       // Compositions without the Plugins page slot: nothing to add.

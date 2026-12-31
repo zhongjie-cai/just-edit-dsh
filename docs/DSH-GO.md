@@ -1,6 +1,6 @@
 # 与 DSH Go 对接（操作与验证）
 
-面向使用者/维护者：如何把「稿件审阅」插件（bundle `@local/just-edit-review`）在 **DSH Go**（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)）里用起来。结论先说：**插件不需要为 DSH Go 写任何适配代码**，要满足的只是"宿主版本 + 装对 profile + 用官方 Web UI 视图"三件事。
+面向使用者/维护者：如何把「稿件审阅」插件（bundle `@zhongjie-cai/just-edit-review`）在 **DSH Go**（[ccch1mneyyy/dsh-go](https://github.com/ccch1mneyyy/dsh-go)）里用起来。结论先说：**插件不需要为 DSH Go 写任何适配代码**，要满足的只是"宿主版本 + 装对 profile + 用官方 Web UI 视图"三件事。
 
 ## 1. DSH Go 的运行模型（为什么不需要适配）
 
@@ -20,7 +20,7 @@ dsh --version                      # DSH Go 会用的那一个（PATH/常见安�
 Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（含一次性 token）
 ```
 
-1. **本仓库开发循环（已验证）**：`node build.mjs && node sync.mjs`（把产物写进 `~/.dsh/profiles/web/node_modules/@local/just-edit-review`），再用插件管理重组（`set_plugin include:just-edit-review false→true`），浏览器 Ctrl+R。DSH Go 拉起的 `dsh web` 用同一个 profile ⇒ 自动带上插件。
+1. **本仓库开发循环（已验证）**：`node build.mjs && node sync.mjs`（把产物写进 `~/.dsh/profiles/web/node_modules/@zhongjie-cai/just-edit-review`），再用插件管理重组（`set_plugin include:just-edit-review false→true`），浏览器 Ctrl+R。DSH Go 拉起的 `dsh web` 用同一个 profile ⇒ 自动带上插件。
 2. **插件页安装（给最终用户）**：DSH Go 的"官方 Web UI"视图 → 设置/插件 → 已安装 → 添加插件 → 指定本仓库的 tarball：`package/local-just-edit-review-<version>.tgz`（打包：在 `package/` 下 `npm pack`）。
 3. **让 agent 装**：对 DSH 会话里的 agent 说"安装 `file:<绝对路径>/local-just-edit-review-<ver>.tgz` 这个插件包"（它用 `plugin_manager.install_bundle`，与本仓库流程一致）。
 
@@ -60,10 +60,12 @@ Get-Content "$HOME\.dsh-go\agents\dsh\web.log"   # 它托管的实例与 URL（�
 
 ## 5. 分发形式
 
-| 形式 | 做法 | 代价 |
-|---|---|---|
-| **tarball（当前）** | 仓库内 `package/local-just-edit-review-<ver>.tgz`，插件页或 `install_bundle` 按 `file:` 安装 | 无外部依赖；升级要手动换 tarball；`@local` scope 不会被 registry 解析 |
-| npm 发布 | 改包名为公开 scope（如 `just-edit-review` 或 `@you/just-edit-review`）、去掉 `private: true`、`npm publish` | 需要改若干处标识：`package.json` 的 `name`、`index.ts` 的 `REVIEW_ID`（也是 `plugins.row.config` 的 key `@local/just-edit-review#just-edit-review`）、`fs.ts` 的 `FILE_RESOURCE_PREFIX` 无关但 profile 路径与文档要跟着改；发布后 `install_bundle` 可直接按 spec 装 |
-| 插件索引（实验性） | 启用 `@deepseek-ai/dsh-experimental-plugin-market-bundle`，把 bundle 索引进 Discover 页 | 依赖实验性 bundle；索引需自建 |
+包名已改为可发布的 **`@zhongjie-cai/just-edit-review`**（去掉 `private`，补了 `repository`/`bugs`/`homepage`/`keywords`）。身份只剩**一处真源**：`package/package.json` 的 `name` —— `build.mjs` 的 module id、`sync.mjs` 的安装目录、`index.ts` 的 `PACKAGE_ID`/`REVIEW_ID` 与 `plugins.row.config` 的 key（`${PACKAGE_ID}#${ROW_ID}`）、`cordis.patch.yml` 的 `name` 都跟着它走；日后换 scope 只改这一行（改完 `npm test` + 重装 profile）。
 
-建议：日常自用维持 tarball（已够，且 DSH Go 走同一条 profile 路径）；要给他人用时再改 scope 发布 npm——改动点见上表，我可以一次做完并跑回归。
+| 形式 | 做法 | 状态 |
+|---|---|---|
+| **tarball（默认）** | 在 `package/` 下 `npm pack` → `package/zhongjie-cai-just-edit-review-<ver>.tgz`；插件页"添加插件"或 `install_bundle` 按 `file:` 安装 | 已在用；无外部依赖，升级换包 |
+| npm 发布 | 先定 `license`（当前**未填**，发布前必须选，例如 MIT），再 `npm publish --access public`；之后 `install_bundle` 可按 `@zhongjie-cai/just-edit-review@<ver>` 装 | 包名与元数据已就绪，发布由你执行（我不代发布） |
+| 插件索引（实验性） | 启用 `@deepseek-ai/dsh-experimental-plugin-market-bundle`，把 bundle 加进自建索引 | 依赖实验性 bundle，需要发布渠道 |
+
+改名后 profile 里是**新包名**：旧的 `@local/just-edit-review` 要卸载，避免同一面板被装两份（两套 tab 类型、两份卡片注册）。
