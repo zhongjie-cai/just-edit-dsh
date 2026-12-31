@@ -1,0 +1,7 @@
+# Line endings are LF everywhere, including on Windows.
+#
+# Why it matters here: CI rebuilds `package/client.js` and asserts the committed
+# bundle is byte-identical, and the Release workflow runs `npm version` (which
+# rewrites `package/package.json` with LF). Mixed endings in the index would
+# make both steps report a phantom whole-file change.
+* text=auto eol=lf
