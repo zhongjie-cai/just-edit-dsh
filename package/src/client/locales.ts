@@ -65,6 +65,10 @@ export const zh: Record<string, string> = {
   'mode.steer': '打断',
   'mode.steerHint': '打断当前轮，立即注入本指令',
   'mode.steerIdle': 'agent 当前空闲，发送时将退回排队',
+  'settings.replace': '接管 Markdown / 文本文件（取代内置预览）',
+  'settings.replaceHint': '开启后，全产品的 .md/.txt 链接都改在审阅面板打开；关闭时仅按住 Shift 点击 .md/.txt 会进审阅面板，其余走内置预览。',
+  'settings.on': '开',
+  'settings.off': '关',
 
   'prompt.tag': '稿件审阅',
   'prompt.file': '文件',
@@ -143,6 +147,10 @@ export const en: Record<string, string> = {
   'mode.steer': 'Steer',
   'mode.steerHint': 'Interrupt the running turn and inject this instruction now',
   'mode.steerIdle': 'The agent is idle; sending falls back to queue',
+  'settings.replace': 'Take over Markdown / text files (replace the built-in preview)',
+  'settings.replaceHint': 'On: every .md/.txt link opens in the review panel. Off: only Shift+click on a .md/.txt opens it here; other links use the built-in preview.',
+  'settings.on': 'On',
+  'settings.off': 'Off',
 
   'prompt.tag': 'Manuscript review',
   'prompt.file': 'File',

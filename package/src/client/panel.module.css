@@ -488,6 +488,13 @@
   margin-top: 8px;
 }
 
+.je-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
 .je-seg {
   padding: 2px 10px;
   font-size: 12px;

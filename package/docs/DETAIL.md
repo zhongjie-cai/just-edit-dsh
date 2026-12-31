@@ -26,7 +26,7 @@
 - 大文件按宿主分页上限截断渲染并有提示。
 - `review_request` 是"请求人审阅"，不自动改文件；在 Web GUI 的**聊天流**中它渲染为专属审阅卡片（标题 + 动作徽标 + 可点击的文件/行号 + 段落引文，点击落到右侧审阅面板并定位行）；没有加载本插件 Client 半区的界面回退为通用工具行。面板内暂无独立卡片。
 - **发出消息的内联跳转**：面板发出的那条「【稿件审阅 · 动作】…」用户消息，其**标题行**在聊天流里也渲染为可点击芯片（Client 注册一条 user-text 规则 `id: just-edit-review` + `conversation.user.text.node` keyed 组件），点击同样在审阅面板中定位该段落；规则按已配置的动作标签锚定、从 `：` 与 `（）` 提取路径与行号，跨语言稳健。
-- **全局文件链接接管（`.md`/`.txt`）**：审阅面板的 tab 类型在 `extension` 档声明 claim `dsh-resource://file/...` 资源地址，`canOpen` 只放行 `.md/.markdown/.txt`。内置文档预览位于 `fallback`（最低）档，故按设计被我们胜出——于是**任何**指向 Markdown/文本文件的链接（agent 正文、文件树、diff 里）都改在审阅面板打开（标题取文件名、按地址定位行）；图片、代码等其余文件类型仍由内置预览处理，不受影响。引导页与卡片走页地址（`sidebar://just-edit-review`），不受 `canOpen` 约束。
+- **全局文件链接接管（`.md`/`.txt`，默认关）**：审阅面板的 tab 类型在 `extension` 档声明 claim `dsh-resource://file/...` 资源地址（内置文档预览在 `fallback` 最低档，按设计被我们胜出）。是否真的接管由 `canOpen` 决定：**接管开关（面板 ⚙ 里的"接管 Markdown/文本文件"，默认关闭）** 打开后，任何指向 Markdown/文本文件的链接（agent 正文、文件树、diff）都改在审阅面板打开；关闭时，**按住 Shift 点击** `.md/.txt` 也会直接进审阅面板，其余走内置预览。Shift 判定靠 document 捕获阶段记录"最近一次 Shift 点击"时间戳，`canOpen` 在同一点击的同步 claim 里读取——无需从 DOM 反解路径。图片、代码等其余类型永不接管。引导页与卡片走页地址（`sidebar://just-edit-review`），不受 `canOpen` 约束。
 - 自定义动作与发送方式存于浏览器本地（localStorage），不跨设备同步。
 - 仅 DSH Web GUI 界面（含 DSH Go 桌面端内置的官方 Web UI 视图）渲染面板；DSH Go 原生聊天界面与 TUI 不显示该面板（但 `review_request` 请求在这些界面可见）。
 

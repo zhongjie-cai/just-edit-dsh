@@ -62,10 +62,11 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const promptModes: string[] = []
   const openedTabs: Array<{ kind: string; params?: unknown }> = []
   let nav: { revision: number; params?: unknown; address?: string } = { revision: 0 }
+  let tabDef: any
   const ctx = {
     effect: (fn: () => (() => void) | void) => { const d = fn(); return typeof d === 'function' ? d : undefined },
     locale: { register: () => undefined, bind: () => t },
-    sidebarRightTabs: { register: () => () => undefined },
+    sidebarRightTabs: { register: (def: any) => { tabDef = def; return () => undefined } },
     uiConversation: {
       userText: { register: (rule: any) => { rules.push(rule); return () => undefined } },
     },
@@ -141,7 +142,7 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
   }
-  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs }
+  return { host, t, prompts, promptModes, flush, cleanup, act, click, setSession, setNav, ReviewCard, JumpChip, rules, openedTabs, tabDef }
 }
 
 /** Open the list and the only manuscript. */
@@ -604,6 +605,25 @@ describe('panel mount', () => {
     expect(host.querySelector('.je-crumb-path')?.textContent).toBe('novel/ch01.md')
     // The line-3 target block was revealed and flashed.
     expect(host.querySelector('.je-jump-flash')).not.toBeNull()
+    await cleanup()
+  })
+
+  it('the manuscript claim respects the takeover flag and a Shift-click', async () => {
+    const { setReplacePreview, noteShiftClick } = await import('../package/src/client/settings.ts')
+    setReplacePreview(false)
+    const { cleanup, tabDef } = await mountPanel()
+    const md = 'dsh-resource://file/session/s1/home/x.md'
+    // Flag off, no Shift: manuscripts stay with the built-in preview.
+    expect(tabDef.canOpen(md)).toBe(false)
+    // A Shift+click claims that manuscript into the panel, but not other types.
+    noteShiftClick()
+    expect(tabDef.canOpen(md)).toBe(true)
+    expect(tabDef.canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
+    // Flag on: manuscripts are taken over globally; non-manuscripts never are.
+    setReplacePreview(true)
+    expect(tabDef.canOpen('dsh-resource://file/session/s1/home/notes.txt')).toBe(true)
+    expect(tabDef.canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
+    setReplacePreview(false)
     await cleanup()
   })
 

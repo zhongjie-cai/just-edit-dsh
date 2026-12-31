@@ -14,6 +14,7 @@ import { ReviewRequestCard } from './review-card.tsx'
 import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
 import { parseFileResource, isManuscriptPath, basenameOfPath } from './fs.ts'
+import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
 /** Implementation identity: unique across the tab system; also the seat key. */
 export const REVIEW_ID = '@local/just-edit-review'
@@ -35,6 +36,18 @@ export function apply(ctx: any): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'just-edit-review: dictionaries')
 
   const t = ctx.locale.bind(NS)
+
+  // The takeover flag (default off) and a Shift-click tracker both feed the
+  // file-resource `canOpen` below: with the flag on we claim every manuscript,
+  // and with it off a Shift+click still routes one manuscript to the panel.
+  // Loading reads localStorage once per activation.
+  loadReplacePreview()
+  ctx.effect(() => {
+    if (typeof document === 'undefined') return
+    const onClick = (event: MouseEvent): void => { if (event.shiftKey) noteShiftClick() }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, 'just-edit-review: shift-click tracker')
 
   // Panel dependencies: stable per plugin activation. The slot framework adds
   // `sessionId`, `useSession`, and `t` to every session-scope tab component.
@@ -87,7 +100,10 @@ export function apply(ctx: any): void {
     patterns: ['dsh-resource://file/[\\s\\S]+'],
     canOpen: (address: string) => {
       const file = parseFileResource(address)
-      return file !== undefined && isManuscriptPath(file.path)
+      if (file === undefined || !isManuscriptPath(file.path)) return false
+      // Claim when the takeover flag is on, OR when this open was fired by a
+      // Shift+click (recorded just before, synchronously, in the capture phase).
+      return getReplacePreview() === true || shiftClickActive()
     },
     // The tab-chip title. We intentionally do NOT override the
     // `sidebar.right.pane.tab.title` seat: that seat injects `useTabInfo`/`tab`

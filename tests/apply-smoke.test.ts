@@ -104,11 +104,12 @@ describe('built client bundle activation', () => {
     expect(def.priority).toBe('extension')
     // The tab-chip title comes from this thunk (the title seat is not overridden).
     expect(def.title('')).toBe('just-edit')
-    // A workspace-file resource address opens as a titled tab (global jump-to-panel
-    // for manuscripts) and only manuscripts are claimed; other types fall back.
+    // A workspace-file resource address names its own file title (global
+    // jump-to-panel); the actual CLAIM is gated by the takeover flag + a
+    // Shift-click (see the mount test), so with defaults (off, no Shift) the
+    // claim declines everything and the built-in preview keeps these files.
     expect(def.title('dsh-resource://file/session/s1/home/me/ch01.md')).toBe('ch01.md')
-    expect((def as any).canOpen('dsh-resource://file/session/s1/home/me/ch01.md')).toBe(true)
-    expect((def as any).canOpen('dsh-resource://file/session/s1/home/notes.txt')).toBe(true)
+    expect((def as any).canOpen('dsh-resource://file/session/s1/home/me/ch01.md')).toBe(false)
     expect((def as any).canOpen('dsh-resource://file/session/s1/home/photo.png')).toBe(false)
     expect((def as any).canOpen('sidebar://just-edit-review')).toBe(false)
     expect(def.guide?.[0].title()).toBe('稿件审阅')

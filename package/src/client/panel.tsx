@@ -9,6 +9,7 @@ import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
 import { parseFileResource } from './fs.ts'
+import { getReplacePreview, setReplacePreview } from './settings.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
 export interface PanelDeps {
@@ -216,6 +217,8 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [sendMode, setSendMode] = useState<'queue' | 'steer'>(readStoredMode)
   const [customActions, setCustomActions] = useState<CustomAction[]>(readStoredActions)
   const [showActions, setShowActions] = useState(false)
+  const [replace, setReplace] = useState(getReplacePreview)
+  const toggleReplace = (on: boolean): void => { setReplacePreview(on); setReplace(on) }
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
 
@@ -564,6 +567,13 @@ export function ReviewPanel(props: any): React.ReactNode {
             <span className="je-spacer" />
             <button type="button" className="je-btn" onClick={() => setShowActions(false)} aria-label={t('list.close')}>✕</button>
           </div>
+          <div className="je-settings-row">
+            <span className="je-hint">{t('settings.replace')}</span>
+            <span className="je-spacer" />
+            <button type="button" className={`je-seg ${!replace ? 'je-seg-on' : ''}`} onClick={() => toggleReplace(false)}>{t('settings.off')}</button>
+            <button type="button" className={`je-seg ${replace ? 'je-seg-on' : ''}`} onClick={() => toggleReplace(true)}>{t('settings.on')}</button>
+          </div>
+          <div className="je-note">{t('settings.replaceHint')}</div>
           <div className="je-note">{t('action.editHint')}</div>
           {customActions.map(a => (
             <div key={a.id} className="je-action-row">
