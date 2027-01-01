@@ -631,3 +631,99 @@
   70% { background: var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.25)); }
   100% { background: transparent; }
 }
+
+/* ---- list filters ---- */
+.je-filterrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));
+}
+
+.je-select {
+  font: inherit;
+  color: inherit;
+  background: var(--dsw-alias-panel-bg-color, rgba(20, 22, 26, 0.9));
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.35));
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+.je-filterinput {
+  flex: 1 1 110px;
+  min-width: 90px;
+}
+
+.je-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+/* A filter label is removable by clicking it, so it reads as a token, not text. */
+.je-chip {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.4));
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.18));
+  color: inherit;
+  cursor: pointer;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.je-chip:hover {
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.32));
+}
+
+/* Exclude labels are dashed so "hidden by this" differs from "only this". */
+.je-chip-out {
+  border-style: dashed;
+}
+
+/* ---- listing scan progress ---- */
+.je-progress {
+  position: relative;
+  height: 4px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.18));
+  overflow: hidden;
+}
+
+.je-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-accent-color, #4c8dff);
+  transition: width 240ms ease-out;
+}
+
+/* Listings arrive one round trip at a time; the sweep says work is in progress
+   even in the gap between two of them. */
+.je-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+  animation: je-scan-sweep 1.6s linear infinite;
+}
+
+@keyframes je-scan-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .je-progress::after {
+    animation: none;
+  }
+}

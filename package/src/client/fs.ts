@@ -245,6 +245,55 @@ export const SKIP_DIRECTORY_NAMES = [
 export const MAX_WALK_CALLS = 240
 
 /**
+ * Wall-clock budget for one walk. 240 sequential listings over a phone link are
+ * already minutes at worst, so the walk stops on the budget as well and keeps
+ * whatever it found — the panel would otherwise spin long after the user gave up.
+ */
+export const MAX_WALK_MS = 60000
+
+/**
+ * Deadline for a single wire call. A remote client can sit on a half-open socket
+ * (a phone network dropping it, a host that stopped answering): with no deadline
+ * the panel stays in "loading" until the whole tab is closed. Turning the stall
+ * into an error makes it visible and retryable.
+ */
+export const RPC_TIMEOUT_MS = 12000
+
+/**
+ * Run one wire call under a deadline, linked to the caller's cancellation.
+ * @param label - names the call in the timeout error.
+ * @param call - receives a signal that aborts on timeout or on caller abort.
+ * @param signal - the caller's cancellation.
+ * @param timeoutMs - overrides the default deadline.
+ * @returns the call's result, or a `client/timeout` error result.
+ */
+export async function callWithin<T>(
+  label: string,
+  call: (signal: AbortSignal) => Promise<RemoteResult<T>>,
+  signal: AbortSignal,
+  timeoutMs: number = RPC_TIMEOUT_MS,
+): Promise<RemoteResult<T>> {
+  if (signal.aborted) return { ok: false, error: { code: 'client/aborted', message: `${label}: aborted` } }
+  const inner = new AbortController()
+  const onOuter = (): void => inner.abort()
+  signal.addEventListener('abort', onOuter, { once: true })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      call(inner.signal),
+      new Promise<RemoteResult<T>>(resolve => {
+        timer = setTimeout(() => resolve({ ok: false, error: { code: 'client/timeout', message: `${label}: no answer in ${timeoutMs}ms` } }), timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    signal.removeEventListener('abort', onOuter)
+    // Release a call that is still pending behind us.
+    inner.abort()
+  }
+}
+
+/**
  * Remote face narrowed to what this module uses (generated client shape).
  * Since 0.4.0 the second argument of every call is a `WorkspaceLocation`:
  * an absolute `path` (relative only for `readBytes` next to an absolute
@@ -296,15 +345,21 @@ export async function walkManuscripts(
   const errors: string[] = []
   let truncated = false
   let dirs = 0
+  const started = Date.now()
   // Queue of (dir, depth). Root is the empty workspace path.
   const queue: { dir: string; depth: number }[] = [{ dir: '', depth: 0 }]
   while (queue.length > 0) {
     if (signal.aborted) { truncated = true; break }
     if (dirs >= MAX_WALK_CALLS) { truncated = true; errors.push(`listings: cap ${MAX_WALK_CALLS}`); break }
+    if (Date.now() - started > MAX_WALK_MS) { truncated = true; errors.push(`listings: budget ${MAX_WALK_MS}ms`); break }
     const { dir, depth } = queue.shift() as { dir: string; depth: number }
     dirs += 1
     // 0.4.0 lists by absolute location; the empty relative path names the root.
-    const result = await remote.list(sessionId, locationOf(workspace, dir), signal)
+    const result = await callWithin(
+      `list ${dir || '/'}`,
+      sig => remote.list(sessionId, locationOf(workspace, dir), sig),
+      signal,
+    )
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
       if (result.error.code !== 'workspace-file/not-found') errors.push(`${dir || '/'}: ${result.error.code}`)
@@ -355,7 +410,11 @@ export async function readDocument(
   hostOverride?: string,
 ): Promise<RemoteResult<DocumentText>> {
   const location = locationOf(workspace, path, hostOverride)
-  const first = await remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, signal)
+  const first = await callWithin(
+    `read ${path}`,
+    sig => remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, sig),
+    signal,
+  )
   if (!first.ok) return first
   if (afterVersion !== undefined && first.value.version === afterVersion) {
     // Unchanged; still report the shape so callers can refresh metadata.
@@ -365,7 +424,11 @@ export async function readDocument(
   let next = first.value.offset + first.value.lines
   let last = first.value
   while (!last.eof && !signal.aborted) {
-    const page = await remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, signal)
+    const page = await callWithin(
+      `read ${path} @${next}`,
+      sig => remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, sig),
+      signal,
+    )
     if (!page.ok) {
       // Byte-cap mid-file: return what we hold, marked truncated.
       if (page.error.code === 'workspace-file/too-large') {

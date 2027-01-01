@@ -4,9 +4,10 @@ import { headingAnchors, headingSlug } from '../package/src/client/markdown/rend
 import { plainTextBlocks } from '../package/src/client/markdown/parse.ts'
 import { parseInline, classifyUrl } from '../package/src/client/markdown/inline.ts'
 import { buildReviewMessage } from '../package/src/client/prompt.ts'
-import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress, MAX_WALK_CALLS } from '../package/src/client/fs.ts'
+import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absoluteUnder, parseFileResource, locationOf, sessionWorkspace, resolveDocLink, fileAddress, MAX_WALK_CALLS, callWithin } from '../package/src/client/fs.ts'
 import { selbarPlacement } from '../package/src/client/selection.ts'
 import { sourceSliceForSelection } from '../package/src/client/markdown/quote.ts'
+import { EMPTY_FILTERS, filterManuscripts, matcher, matchesKind } from '../package/src/client/list-filters.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -424,5 +425,69 @@ describe('quoting a partial selection from the source', () => {
     expect(sourceSliceForSelection('# 标题', '完全不同的文字', 0, 3)).toBeUndefined()
     expect(sourceSliceForSelection('abc', 'abc', 2, 2), 'empty selection').toBeUndefined()
     expect(sourceSliceForSelection('abc', 'abc', 0, 9), 'past the end').toBeUndefined()
+  })
+})
+
+describe('list filters', () => {
+  const files = [
+    { path: 'novel/ch01.md' },
+    { path: 'novel/ch01.markdown' },
+    { path: 'notes/todo.txt' },
+    { path: 'design/spec.md' },
+  ]
+  it('groups by extension', () => {
+    expect(matchesKind('a.markdown', 'md')).toBe(true)
+    expect(matchesKind('a.txt', 'md')).toBe(false)
+    expect(matchesKind('a.txt', 'txt')).toBe(true)
+    expect(matchesKind('a.md', 'txt')).toBe(false)
+    expect(filterManuscripts(files, { ...EMPTY_FILTERS, kind: 'txt' }, '').map(f => f.path)).toEqual(['notes/todo.txt'])
+    expect(filterManuscripts(files, { ...EMPTY_FILTERS, kind: 'md' }, '').map(f => f.path)).toEqual(['novel/ch01.md', 'novel/ch01.markdown', 'design/spec.md'])
+  })
+  it('treats a compilable term as a regular expression and a broken one as plain text', () => {
+    expect(matcher('ch0\\d')('novel/ch01.md')).toBe(true)
+    expect(matcher('^novel/')('design/spec.md')).toBe(false)
+    // A half-typed pattern must filter, not throw: it degrades to a substring test.
+    expect(() => matcher('ch0(')('novel/ch01.md')).not.toThrow()
+    expect(matcher('ch0(')('novel/ch01.md'), 'no literal "ch0(" in the path').toBe(false)
+    expect(matcher('todo')('notes/todo.txt'), 'plain text term').toBe(true)
+    expect(matcher('CH01')('novel/ch01.md'), 'case-insensitive').toBe(true)
+  })
+  it('includes are ANDed and excludes hide', () => {
+    const both = filterManuscripts(files, { kind: 'all', include: ['novel', 'ch01'], exclude: [] }, '')
+    expect(both.map(f => f.path)).toEqual(['novel/ch01.md', 'novel/ch01.markdown'])
+    const minus = filterManuscripts(files, { kind: 'all', include: [], exclude: ['\\.markdown$'] }, '')
+    expect(minus.map(f => f.path)).toEqual(['novel/ch01.md', 'notes/todo.txt', 'design/spec.md'])
+    expect(filterManuscripts(files, { kind: 'all', include: [], exclude: ['.*'] }, '').length).toBe(0)
+    expect(filterManuscripts(files, EMPTY_FILTERS, 'todo').map(f => f.path)).toEqual(['notes/todo.txt'])
+  })
+})
+
+describe('wire call deadline', () => {
+  it('turns a stalled call into an error instead of an endless wait', async () => {
+    const started = Date.now()
+    const result = await callWithin(
+      'list x',
+      () => new Promise(resolve => { void resolve }),
+      new AbortController().signal,
+      40,
+    )
+    expect(result.ok, 'the deadline answers').toBe(false)
+    if (!result.ok) {
+      expect(result.error.code).toBe('client/timeout')
+      expect(result.error.message).toContain('list x')
+    }
+    expect(Date.now() - started, 'within the deadline').toBeLessThan(3000)
+  })
+  it('aborts the call it is wrapping when the deadline or the caller fires', async () => {
+    let sawSignal: AbortSignal | undefined
+    const outer = new AbortController()
+    const pending = callWithin('read y', sig => new Promise<never>(() => { sawSignal = sig }), outer.signal, 30)
+    const result = await pending
+    expect(result.ok).toBe(false)
+    expect(sawSignal?.aborted, 'the stalled call is released').toBe(true)
+    outer.abort()
+    const aborted = await callWithin('read z', sig => new Promise<never>(() => { void sig }), outer.signal, 60000)
+    expect(aborted.ok).toBe(false)
+    if (!aborted.ok) expect(aborted.error.code).toBe('client/aborted')
   })
 })

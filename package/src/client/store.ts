@@ -21,6 +21,14 @@ export interface PanelState {
   listError?: string
   /** Directories the in-flight walk has listed (drives the "扫描中" affordance). */
   listDirs: number
+  /**
+   * A listing walk is in flight. Kept apart from `listStatus`: when the panel
+   * opens on a stale cached list, the list is usable (`ready`) while the fresh
+   * walk is still running — a remote client needs that instant first paint.
+   */
+  listScanning: boolean
+  /** Wall time of the cached listing shown, until a fresh walk replaces it. */
+  listCachedAt?: number
   /** Per-directory failure notes ("dir: code") from the last walk, capped. */
   listErrorDetails?: string[]
   /** Workspace-relative path of the open document. */
@@ -74,6 +82,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
     listStatus: 'loading', files: [], listTruncated: false, listErrors: 0,
     listErrorDetails: [],
     listDirs: 0,
+    listScanning: false,
     docStatus: 'none', blocks: [], changedRanges: [], watching: false,
   }
   const listeners = new Set<() => void>()
@@ -94,13 +103,46 @@ export function createStore(deps: StoreDeps): StoreHandle {
   const storageKey = (): string => `${STORAGE_PREFIX}${String(deps.sessionId)}`
   const ws = (): WorkspaceRef | undefined => deps.workspace?.()
 
+  // ---- listing cache (stale-while-revalidate) ----
+  // A walk is one round trip per directory, so on a remote link the first paint
+  // would otherwise be a blank "loading" panel. The last good list is kept per
+  // session and shown immediately, then refreshed in place.
+  const listKey = (): string => `${STORAGE_PREFIX}list:${String(deps.sessionId)}`
+  const LIST_CACHE_MAX = 600
+  function readListCache(): { at: number; files: ManuscriptEntry[] } | undefined {
+    try {
+      const raw = localStorage.getItem(listKey())
+      if (raw === null) return undefined
+      const parsed = JSON.parse(raw) as { at?: number; files?: unknown }
+      if (typeof parsed.at !== 'number' || !Array.isArray(parsed.files)) return undefined
+      const files = (parsed.files as ManuscriptEntry[])
+        .filter(f => typeof f?.path === 'string')
+        .slice(0, LIST_CACHE_MAX)
+      return files.length > 0 ? { at: parsed.at, files } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  function writeListCache(files: ManuscriptEntry[]): void {
+    try {
+      localStorage.setItem(listKey(), JSON.stringify({ at: Date.now(), files: files.slice(0, LIST_CACHE_MAX) }))
+    } catch { /* quota or a storage-less host: the list simply starts empty next time */ }
+  }
+  const cached = readListCache()
+  if (cached !== undefined) {
+    state = { ...state, listStatus: 'ready', files: cached.files, listCachedAt: cached.at }
+  }
+
   // ---- listing ----
   async function runList(): Promise<void> {
     const run = ++listRun
     listAbort?.abort()
     listAbort = new AbortController()
     if (disposed) return
-    if (state.listStatus !== 'ready') publish({ listStatus: 'loading', listDirs: 0 })
+    // With a cached list already on screen, stay `ready` and only mark the scan.
+    publish(state.files.length > 0
+      ? { listScanning: true, listDirs: 0 }
+      : { listStatus: 'loading', listScanning: true, listDirs: 0 })
     try {
       // Publish as the walk goes: a remote client pays one round trip per
       // directory, so waiting for the whole tree would look like a hang.
@@ -115,11 +157,14 @@ export function createStore(deps: StoreDeps): StoreHandle {
         listTruncated: listing.truncated,
         listErrors: listing.errors.length,
         listErrorDetails: listing.errors.slice(0, 6),
+        listScanning: false,
+        listCachedAt: undefined,
       })
+      writeListCache(listing.files)
       scheduleDirRefresh(listing.files)
     } catch (error) {
       if (run !== listRun || disposed) return
-      publish({ listStatus: 'error', listError: String((error as Error)?.message ?? error) })
+      publish({ listStatus: 'error', listScanning: false, listError: String((error as Error)?.message ?? error) })
     }
   }
 
@@ -127,6 +172,9 @@ export function createStore(deps: StoreDeps): StoreHandle {
   let dirTimer: ReturnType<typeof setTimeout> | undefined
   let dirAbort: AbortController | undefined
   let knownSignature = ''
+  let lastRescanAt = 0
+  /** Minimum gap between two full rescans: each one is a walk of the tree. */
+  const RESCAN_MIN_GAP_MS = 5000
   function scheduleDirRefresh(files: ManuscriptEntry[]): void {
     knownSignature = JSON.stringify(files.map(f => f.path))
     if (dirAbort !== undefined) return
@@ -137,8 +185,13 @@ export function createStore(deps: StoreDeps): StoreHandle {
         for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ''), dirAbort.signal)) {
           if (disposed || dirAbort?.signal.aborted) return
           if (frame.kind !== 'change') continue
+          // A busy workspace (an agent writing files, git, a build) emits frames
+          // continuously; on a remote link an unthrottled rescan — a walk per
+          // frame — starves everything else in the panel.
           clearTimeout(dirTimer)
+          const wait = Math.max(1200, RESCAN_MIN_GAP_MS - (Date.now() - lastRescanAt))
           dirTimer = setTimeout(() => {
+            lastRescanAt = Date.now()
             void (async () => {
               rescanAbort?.abort()
               rescanAbort = new AbortController()
@@ -148,9 +201,10 @@ export function createStore(deps: StoreDeps): StoreHandle {
               if (signature !== knownSignature) {
                 knownSignature = signature
                 publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) })
+                writeListCache(listing.files)
               }
             })().catch(() => { /* rescan failure keeps the previous list */ })
-          }, 800)
+          }, wait)
         }
       } catch { /* root watch unsupported: list refreshes only manually/structurally */ }
     })()
@@ -290,7 +344,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
       // Bump the run guard first: the walk's final publish must not land.
       listRun++
       listAbort?.abort()
-      if (!disposed) publish({ listStatus: 'ready', listTruncated: true })
+      if (!disposed) publish({ listStatus: 'ready', listScanning: false, listTruncated: true })
     },
     open: (path, options) => { void openDoc(path, false, undefined, options?.hostId) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },

@@ -72,7 +72,7 @@ function makeRemote() {
 }
 
 /** Mount the registered panel; returns handles for driving and cleanup. */
-async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean; execHost?: { id: string; cwd: string } }) {
+async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean; execHost?: { id: string; cwd: string }; keepStorage?: boolean }) {
   const { zh } = await import('../package/src/client/locales.ts')
   const { apply } = await import('../package/src/client/index.ts')
   const t = (k: string) => zh[k] ?? k
@@ -154,13 +154,27 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   document.body.appendChild(host)
   const root = createRoot(host)
   let sessionSnap: unknown = { running: false, pendingSubmissions: [] }
-  // Mirror the host contract: selector argument is mandatory (the real one
+  // The host's `useSession`/`useTabInfo` are subscription-driven: when the outer
+  // app changes a session or navigates the tab, the panel re-renders and re-reads
+  // them. Model that — a test must not have to click some unrelated control to
+  // make a navigation observable.
+  const setSession = (s: unknown): void => { sessionSnap = s; snapshotDirty = true }
+  const setNav = (n: { revision: number; params?: unknown; address?: string }): void => { nav = n; snapshotDirty = true }
+  let snapshotDirty = false
+  let bump: ((fn: (n: number) => number) => void) | undefined
+  // Mirror the host contract: the selector argument is mandatory (the real one
   // throws "selector is not a function" when called argument-less).
-  const useSession = (sel: (s: unknown) => unknown): unknown => sel(sessionSnap)
-  const setSession = (s: unknown): void => { sessionSnap = s }
-  // Fake of the slot-owned tab-info hook (same contract posture as useSession).
-  const useTabInfo = () => ({ tab: { navigation: nav } })
-  const setNav = (n: { revision: number; params?: unknown; address?: string }): void => { nav = n }
+  const PanelHarness = (): React.ReactElement => {
+    const [, setTick] = React.useState(0)
+    bump = setTick
+    return React.createElement(Panel as any, {
+      sessionId: 's1',
+      t,
+      useSession: (sel: (s: unknown) => unknown): unknown => sel(sessionSnap),
+      useTabInfo: () => ({ tab: { navigation: nav } }),
+      deps,
+    })
+  }
   const deps = {
     remote: ctx.remote.workspaceFiles,
     sessions: ctx.sessions,
@@ -168,9 +182,13 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
   }
 
   await act(async () => {
-    root.render(React.createElement(Panel as any, { sessionId: 's1', t, useSession, useTabInfo, deps }))
+    root.render(React.createElement(PanelHarness))
   })
   const flush = async (n = 12): Promise<void> => {
+    if (snapshotDirty) {
+      snapshotDirty = false
+      await act(async () => { bump?.(x => x + 1) })
+    }
     for (let i = 0; i < n; i++) await act(async () => { await Promise.resolve() })
   }
   await flush()
@@ -182,7 +200,8 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
     // and the jump bridge holds the opener for this activation.
     const { setReviewOpener } = await import('../package/src/client/jump.ts')
     setReviewOpener(undefined)
-    localStorage.clear()
+    // Isolation by default; a test that studies the listing cache opts out.
+    if (opts?.keepStorage !== true) localStorage.clear()
   }
   const click = async (el: Element, type = 'click'): Promise<void> => {
     await act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true })) })
@@ -626,9 +645,7 @@ describe('panel mount', () => {
 
     // Simulate openTab('just-edit-review', { params: { file } }) — revision bumps.
     setNav({ revision: 1, params: { file: 'novel/ch01.md' } })
-    // The fake hook is not subscription-driven: any state change re-renders and re-reads it.
-    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
-    await click(listBtn)
+    // The navigation itself drives the re-render (as the host's hook would).
     await flush()
 
     expect(host.querySelector('h1')?.textContent).toBe('第一章')
@@ -890,6 +907,107 @@ describe('panel mount', () => {
     } finally {
       restore()
     }
+  })
+
+  it('paints a cached listing while a stalled wire revalidates, with progress and a stop', async () => {
+    // First mount walks a small tree and leaves a cached listing behind.
+    const first = await mountPanel(undefined, { keepStorage: true })
+    await first.flush()
+    await first.cleanup()
+
+    // Second mount: the wire never answers a listing. A remote client that had to
+    // start from an empty "listing…" panel would look frozen; the cache paints now
+    // and the walk revalidates under a progress bar.
+    const stalled = {
+      async list() { return new Promise<never>(() => { /* never answers */ }) },
+      async read() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _l: unknown, signal?: AbortSignal) {
+        return { [Symbol.asyncIterator]() { return { next: () => new Promise<IteratorResult<unknown>>(resolve => { signal?.addEventListener('abort', () => resolve({ done: true, value: undefined })) }) } } }
+      },
+    }
+    const { host, t, flush, cleanup, click } = await mountPanel(stalled as never)
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+
+    const rows = () => Array.from(host.querySelectorAll('[data-je-file]')).map(b => b.getAttribute('data-je-file'))
+    expect(rows(), 'the cached list is on screen while the wire is stuck').toContain('novel/ch01.md')
+    expect(host.querySelector('.je-progress[role="progressbar"]'), 'a scan progress bar is visible').not.toBeNull()
+    expect(host.textContent).toContain(t('list.cached'))
+
+    const stop = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('list.cancel'))!
+    await click(stop)
+    await flush()
+    expect(host.querySelector('.je-progress'), 'stopping ends the progress bar').toBeNull()
+    expect(rows().length, 'the cached rows survive the stop').toBeGreaterThan(0)
+    localStorage.clear()
+    await cleanup()
+  })
+
+  it('filters the list by type and by removable include/exclude labels', async () => {
+    const { host, t, flush, cleanup, click, act } = await mountPanel()
+    const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+    await click(listBtn)
+    await flush()
+    const rows = () => Array.from(host.querySelectorAll('[data-je-file]')).map(b => b.getAttribute('data-je-file'))
+    expect(rows()).toEqual(['notes.txt', 'novel/ch01.md'])
+
+    // Type group.
+    const select = host.querySelector('select.je-select') as HTMLSelectElement
+    expect(select.querySelector(`option[value="md"]`)?.textContent).toBe(t('list.kind.md'))
+    await act(async () => { select.value = 'txt'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(rows(), 'markdown hidden by the TXT group').toEqual(['notes.txt'])
+    await act(async () => { select.value = 'all'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(rows(), 'the group is a filter, not a mode').toEqual(['notes.txt', 'novel/ch01.md'])
+
+    // An include label typed into the box becomes a removable chip.
+    const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    const typeIn = async (input: HTMLInputElement, value: string): Promise<void> => {
+      await act(async () => {
+        setInput?.call(input, value)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    }
+    const includeInput = Array.from(host.querySelectorAll('input[type="text"]')).find(i => i.getAttribute('aria-label') === t('list.include')) as HTMLInputElement
+    await typeIn(includeInput, 'ch0\\d')
+    expect(Array.from(host.querySelectorAll('.je-chip')).map(c => c.textContent), 'the term became a label').toEqual(['ch0\\d ✕'])
+    expect(rows()).toEqual(['novel/ch01.md'])
+
+    // An exclude label can hide what is left, and clicking a label removes it.
+    const excludeInput = Array.from(host.querySelectorAll('input[type="text"]')).find(i => i.getAttribute('aria-label') === t('list.exclude')) as HTMLInputElement
+    await typeIn(excludeInput, 'ch01')
+    expect(rows(), 'the exclude label hides it').toEqual([])
+    const chips = Array.from(host.querySelectorAll('.je-chip'))
+    await click(chips[chips.length - 1])
+    await flush()
+    expect(rows(), 'removing the exclude label leaves the include label in force').toEqual(['novel/ch01.md'])
+    const remaining = Array.from(host.querySelectorAll('.je-chip'))
+    expect(remaining.length, 'one label left').toBe(1)
+    await click(remaining[0])
+    await flush()
+    expect(rows(), 'removing the last label restores the list').toEqual(['notes.txt', 'novel/ch01.md'])
+    await cleanup()
+  })
+
+  it('jumps the list to the document already on screen', async () => {
+    const { host, t, flush, cleanup, click } = await mountPanel()
+    await openDoc(host, t, flush, click)
+    const proto = globalThis.HTMLElement.prototype as unknown as { scrollIntoView: (this: HTMLElement) => void }
+    const original = proto.scrollIntoView
+    const scrolled: string[] = []
+    proto.scrollIntoView = function (this: HTMLElement): void { scrolled.push(this.getAttribute('data-je-file') ?? '?') }
+    try {
+      const listBtn = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('list.title'))!
+      await click(listBtn)
+      await flush()
+      expect(scrolled, 'the current manuscript row is scrolled into view').toEqual(['novel/ch01.md'])
+    } finally {
+      proto.scrollIntoView = original
+    }
+    await cleanup()
   })
 
   it('reports the loaded build in the panel settings view', async () => {

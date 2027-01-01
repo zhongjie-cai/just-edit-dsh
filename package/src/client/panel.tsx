@@ -12,6 +12,9 @@ import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
 import type { ReviewAction } from './prompt.ts'
 import { fileAddress, isManuscriptPath, parseFileResource, relativizePath, resolveDocLink, sessionWorkspace } from './fs.ts'
 import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
+import { EMPTY_FILTERS, filterManuscripts, loadFilters, saveFilters } from './list-filters.ts'
+import type { KindFilter, ListFilters } from './list-filters.ts'
+import { MAX_WALK_CALLS } from './fs.ts'
 import { PLUGIN_VERSION } from './version.ts'
 
 /** Panel dependencies captured by `apply` (stable per activation; see index.ts). */
@@ -298,6 +301,13 @@ export function ReviewPanel(props: any): React.ReactNode {
 
   const [now, setNow] = useState(() => Date.now())
   const [listQuery, setListQuery] = useState('')
+  // List filters: extension group plus include/exclude labels (regular
+  // expressions when they compile), kept in this browser like the other panel
+  // preferences.
+  const [filters, setFilters] = useState<ListFilters>(() => loadFilters())
+  const [includeDraft, setIncludeDraft] = useState('')
+  const [excludeDraft, setExcludeDraft] = useState('')
+  const listBoxRef = useRef<HTMLDivElement | null>(null)
   const [sendMode, setSendMode] = useState<'queue' | 'steer'>(readStoredMode)
   const [customActions, setCustomActions] = useState<CustomAction[]>(readStoredActions)
   const [showActions, setShowActions] = useState(false)
@@ -454,9 +464,42 @@ export function ReviewPanel(props: any): React.ReactNode {
   }, [dialogOpen])
 
   const shownFiles = useMemo(() => {
-    const q = listQuery.trim().toLowerCase()
-    return q === '' ? st.files : st.files.filter(f => f.path.toLowerCase().includes(q))
-  }, [listQuery, st.files])
+    return filterManuscripts(st.files, filters, listQuery)
+  }, [listQuery, filters, st.files])
+
+  // One commit of a filter term: the draft box clears, the term becomes a chip.
+  const addFilterTerm = (field: 'include' | 'exclude', raw: string): void => {
+    const term = raw.trim()
+    if (term === '') return
+    const next: ListFilters = { ...filters, [field]: Array.from(new Set([...filters[field], term])) }
+    setFilters(next)
+    saveFilters(next)
+    if (field === 'include') setIncludeDraft(''); else setExcludeDraft('')
+  }
+  const removeFilterTerm = (field: 'include' | 'exclude', term: string): void => {
+    const next: ListFilters = { ...filters, [field]: filters[field].filter(x => x !== term) }
+    setFilters(next)
+    saveFilters(next)
+  }
+  const setKind = (kind: KindFilter): void => {
+    const next: ListFilters = { ...filters, kind }
+    setFilters(next)
+    saveFilters(next)
+  }
+  const filtersActive = filters.kind !== 'all' || filters.include.length > 0 || filters.exclude.length > 0
+
+  // Opening the list jumps to the document already on screen: on a long list the
+  // next chapter the user wants is right below it, not at the top of the file.
+  useEffect(() => {
+    if (!showList || st.current === undefined) return
+    const rows = listBoxRef.current?.querySelectorAll('[data-je-file]') ?? []
+    for (const row of Array.from(rows)) {
+      if (row.getAttribute('data-je-file') === st.current) {
+        try { row.scrollIntoView({ block: 'center' }) } catch { /* no layout in tests */ }
+        break
+      }
+    }
+  }, [showList, st.current])
 
   // Re-place the bar with its measured size: the width is language-dependent and
   // the height decides whether the below-the-text spot still fits.
@@ -677,7 +720,9 @@ export function ReviewPanel(props: any): React.ReactNode {
             {st.watching ? '⦿' : '◌'}
           </span>
         )}
-        <button type="button" className="je-btn" onClick={() => { store.refreshList(); setShowList(true) }} title={t('list.title')}>☰</button>
+        {/* Opening the list must not re-walk the tree: on a remote link a walk is
+            one round trip per directory. The ⟳ inside the list does that on demand. */}
+        <button type="button" className="je-btn" onClick={() => { setShowList(true); if (st.files.length === 0) store.refreshList() }} title={t('list.title')}>☰</button>
         <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('settings.title')}>⚙</button>
         {st.current !== undefined && (
           <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.open(st.current as string) }} title={t('doc.reload')}>⟳</button>
@@ -738,9 +783,16 @@ export function ReviewPanel(props: any): React.ReactNode {
       )}
 
       {showList && (
-        <div className="je-listbox" role="navigation" aria-label={t('list.title')}>
+        <div className="je-listbox" role="navigation" aria-label={t('list.title')} ref={listBoxRef}>
           <div className="je-listbox-head">
             <span>{t('list.title')}</span>
+            <button
+              type="button"
+              className="je-btn"
+              onClick={() => store.refreshList()}
+              title={t('list.refresh')}
+              aria-label={t('list.refresh')}
+            >⟳</button>
             <input
               className="je-search"
               type="search"
@@ -757,11 +809,66 @@ export function ReviewPanel(props: any): React.ReactNode {
             <span className="je-spacer" />
             <button type="button" className="je-btn" onClick={() => setShowList(false)} aria-label={t('list.close')}>✕</button>
           </div>
-          {st.listStatus === 'loading' && (
+          <div className="je-filterrow">
+            <select
+              className="je-select"
+              value={filters.kind}
+              aria-label={t('list.kind')}
+              onChange={e => setKind(e.target.value as KindFilter)}
+            >
+              <option value="all">{t('list.kind.all')}</option>
+              <option value="md">{t('list.kind.md')}</option>
+              <option value="txt">{t('list.kind.txt')}</option>
+            </select>
+            <span className="je-chips">
+              {filters.include.map(term => (
+                <button key={term} type="button" className="je-chip" title={t('list.chipRemove')} onClick={() => removeFilterTerm('include', term)}>{term} ✕</button>
+              ))}
+            </span>
+            <input
+              className="je-search je-filterinput"
+              type="text"
+              value={includeDraft}
+              placeholder={t('list.includePlaceholder')}
+              aria-label={t('list.include')}
+              onChange={e => setIncludeDraft(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFilterTerm('include', includeDraft) } }}
+            />
+            <span className="je-chips">
+              {filters.exclude.map(term => (
+                <button key={term} type="button" className="je-chip je-chip-out" title={t('list.chipRemove')} onClick={() => removeFilterTerm('exclude', term)}>{term} ✕</button>
+              ))}
+            </span>
+            <input
+              className="je-search je-filterinput"
+              type="text"
+              value={excludeDraft}
+              placeholder={t('list.excludePlaceholder')}
+              aria-label={t('list.exclude')}
+              onChange={e => setExcludeDraft(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFilterTerm('exclude', excludeDraft) } }}
+            />
+            {filtersActive && (
+              <button type="button" className="je-btn" onClick={() => { setFilters(EMPTY_FILTERS); saveFilters(EMPTY_FILTERS) }}>{t('list.clearFilters')}</button>
+            )}
+          </div>
+          {st.listScanning && (
             <div className="je-msg">
               {st.files.length > 0
                 ? t('list.scanning').replace('{n}', String(st.listDirs))
                 : t('list.loading')}
+              <div
+                className="je-progress"
+                role="progressbar"
+                aria-label={t('list.scanning').replace('{n}', String(st.listDirs))}
+                aria-valuemin={0}
+                aria-valuemax={MAX_WALK_CALLS}
+                aria-valuenow={st.listDirs}
+              >
+                {/* One listing per directory, capped, so the cap is the scale. */}
+                <span className="je-progress-fill" style={{ width: `${Math.max(3, Math.min(100, Math.round((st.listDirs / MAX_WALK_CALLS) * 100)))}%` }} />
+              </div>
+              {st.listCachedAt !== undefined && <span className="je-note">{t('list.cached')}</span>}
               <button type="button" className="je-btn" onClick={() => store.cancelList()}>{t('list.cancel')}</button>
             </div>
           )}
@@ -782,13 +889,14 @@ export function ReviewPanel(props: any): React.ReactNode {
             </div>
           )}
           <ul className="je-files">
-            {listQuery.trim() !== '' && shownFiles.length === 0 && (
+            {(listQuery.trim() !== '' || filtersActive) && shownFiles.length === 0 && (
               <li><div className="je-msg">{t('list.searchEmpty')}</div></li>
             )}
             {shownFiles.map(f => (
               <li key={f.path}>
                 <button
                   type="button"
+                  data-je-file={f.path}
                   className={`je-file ${st.current === f.path ? 'je-file-on' : ''}`}
                   onClick={() => { recordAnchor(); store.open(f.path); setShowList(false) }}
                 >
