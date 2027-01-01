@@ -40,6 +40,43 @@ export function subscribeReplace(listener: () => void): () => void {
 }
 
 /**
+ * Live file watching (the `changes` streams): off means no long-lived stream is
+ * held open. Worth having because the Remote mux shares one socket for every
+ * stream, and a congested tunnel (an frp link) pauses **all** streams once its
+ * write queue backs up — a user on such a link can trade automatic refresh for a
+ * responsive panel.
+ */
+const WATCH_KEY = 'just-edit-review:watch'
+let watchEnabled = true
+const watchListeners = new Set<() => void>()
+
+/** Read the persisted watching flag into the module value (call once at activation). */
+export function loadWatchEnabled(): boolean {
+  try { watchEnabled = localStorage.getItem(WATCH_KEY) !== '0' } catch { watchEnabled = true }
+  return watchEnabled
+}
+
+export function getWatchEnabled(): boolean {
+  return watchEnabled
+}
+
+/** Flip watching and persist it. */
+export function setWatchEnabled(value: boolean): void {
+  watchEnabled = value
+  try {
+    if (value) localStorage.removeItem(WATCH_KEY)
+    else localStorage.setItem(WATCH_KEY, '0')
+  } catch { /* storage best-effort */ }
+  for (const listener of watchListeners) listener()
+}
+
+/** Observe watching changes from any surface. */
+export function subscribeWatch(listener: () => void): () => void {
+  watchListeners.add(listener)
+  return () => { watchListeners.delete(listener) }
+}
+
+/**
  * Shift-click window. A `dsh-resource://file/...` open fired by a click runs
  * `canOpen` synchronously inside that click, so a timestamp captured on a
  * document-level capture listener is still fresh when the claim is decided.

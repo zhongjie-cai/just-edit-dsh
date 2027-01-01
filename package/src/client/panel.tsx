@@ -10,8 +10,9 @@ import { selbarPlacement } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
 import { buildReviewMessage, DEFAULT_SCOPE, EDIT_SCOPES, REVIEW_ACTIONS } from './prompt.ts'
 import type { EditScope, ReviewAction } from './prompt.ts'
+import { submitWithRecovery } from './submit.ts'
 import { fileAddress, isManuscriptPath, parseFileResource, relativizePath, resolveDocLink, sessionWorkspace } from './fs.ts'
-import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
+import { getReplacePreview, getWatchEnabled, setReplacePreview, setWatchEnabled, subscribeReplace, subscribeWatch } from './settings.ts'
 import { EMPTY_FILTERS, filterManuscripts, loadFilters, saveFilters } from './list-filters.ts'
 import type { KindFilter, ListFilters } from './list-filters.ts'
 import { MAX_WALK_CALLS } from './fs.ts'
@@ -147,6 +148,22 @@ export function ReviewPanel(props: any): React.ReactNode {
     ? useSession((s: { pendingSubmissions?: { text?: string }[] } | undefined) =>
         (s?.pendingSubmissions ?? []).filter(p => typeof p.text === 'string' && p.text.startsWith(`【${t('prompt.tag')}`)).length)
     : 0
+  // What the Session currently has queued, as one primitive (cheap equality): lets
+  // a send confirm delivery when the reply was lost on a flaky tunnel.
+  const queuedBlob: string = selector
+    ? useSession((s: { pendingSubmissions?: { text?: string }[] } | undefined) =>
+        (s?.pendingSubmissions ?? []).map(p => (typeof p.text === 'string' ? p.text.slice(0, 160) : '')).join('\u0000'))
+    : ''
+  // Async code (a send spans renders) reads the newest observation through a ref.
+  const liveSession = useRef({ running, queuedBlob })
+  liveSession.current = { running, queuedBlob }
+  // A one-line note under the header: used for a delivery we could not confirm by reply.
+  const [notice, setNotice] = useState<string | undefined>()
+  useEffect(() => {
+    if (notice === undefined) return
+    const timer = setTimeout(() => setNotice(undefined), 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   // Local image previews: bytes via readBytes → object URLs, cached while the
   // document is open and revoked on switch/unmount. Remote URLs stay as text.
@@ -330,8 +347,13 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [showActions, setShowActions] = useState(false)
   const [replace, setReplace] = useState(getReplacePreview)
   const toggleReplace = (on: boolean): void => { setReplacePreview(on); setReplace(on) }
+  // Live watching on/off: a congested tunnel pauses every stream on the shared
+  // Remote mux, so on a flaky link turning it off keeps the panel responsive.
+  const [watch, setWatch] = useState(getWatchEnabled)
+  const toggleWatch = (on: boolean): void => { setWatchEnabled(on); setWatch(on); storeRef.current?.refreshWatchers() }
   // The plugin detail page edits the same flag; keep this switch in step.
   useEffect(() => subscribeReplace(() => setReplace(getReplacePreview)), [])
+  useEffect(() => subscribeWatch(() => setWatch(getWatchEnabled)), [])
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const prevFocus = useRef<HTMLElement | null>(null)
 
@@ -614,13 +636,24 @@ export function ReviewPanel(props: any): React.ReactNode {
       // Steer interrupts the running turn; when idle it falls back to queue
       // (matching the official client's placement rule).
       const mode = sendMode === 'steer' && running ? 'steer' : 'queue'
-      const result = await binding.session.prompt([{ type: 'text', text }], mode)
-      if (!result.ok) {
-        setDialog(d => (d === undefined ? d : { ...d, sending: false, error: result.error?.message ?? t('dialog.failed') }))
+      // A prompt answers at *insertion*, so an unanswered call means the reply was
+      // lost (typical through a tunnel), not that the agent is slow. `submitWithRecovery`
+      // re-sends the identical request (the Host accepts it once) and falls back to
+      // observing whether the Session took it, instead of spinning on "sending".
+      const wasRunning = liveSession.current.running
+      const marker = text.slice(0, 160)
+      const outcome = await submitWithRecovery({
+        send: () => binding.session.prompt([{ type: 'text', text }], mode),
+        landed: () => liveSession.current.queuedBlob.includes(marker)
+          || (liveSession.current.running && !wasRunning),
+      })
+      if (outcome.kind === 'error') {
+        setDialog(d => (d === undefined ? d : { ...d, sending: false, error: outcome.message || t('dialog.noReply') }))
         return
       }
       setDialog(undefined)
       window.getSelection()?.removeAllRanges()
+      if (outcome.kind === 'landed') setNotice(t('dialog.lostReply'))
     } catch (error) {
       setDialog(d => (d === undefined ? d : { ...d, sending: false, error: String((error as Error)?.message ?? error) }))
     }
@@ -750,6 +783,8 @@ export function ReviewPanel(props: any): React.ReactNode {
         )}
       </div>
 
+      {notice !== undefined && <div className="je-msg je-notice" role="status">{notice}</div>}
+
       {showActions && (
         <div className="je-listbox" role="group" aria-label={t('settings.title')}>
           <div className="je-listbox-head">
@@ -763,7 +798,14 @@ export function ReviewPanel(props: any): React.ReactNode {
             <button type="button" className={`je-seg ${!replace ? 'je-seg-on' : ''}`} onClick={() => toggleReplace(false)}>{t('settings.off')}</button>
             <button type="button" className={`je-seg ${replace ? 'je-seg-on' : ''}`} onClick={() => toggleReplace(true)}>{t('settings.on')}</button>
           </div>
-          <div className="je-note">{t('settings.replaceHint')}</div>
+            <div className="je-note">{t('settings.replaceHint')}</div>
+            <div className="je-settings-row">
+              <span className="je-hint">{t('settings.watch')}</span>
+              <span className="je-spacer" />
+              <button type="button" className={`je-seg ${watch ? 'je-seg-on' : ''}`} onClick={() => toggleWatch(true)}>{t('settings.on')}</button>
+              <button type="button" className={`je-seg ${!watch ? 'je-seg-on' : ''}`} onClick={() => toggleWatch(false)}>{t('settings.off')}</button>
+            </div>
+            <div className="je-note">{t('settings.watchHint')}</div>
           <div className="je-settings-row"><span className="je-hint">{t('action.editTitle')}</span></div>
           <div className="je-note">{t('action.editHint')}</div>
           {customActions.map(a => (

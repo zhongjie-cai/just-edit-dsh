@@ -265,13 +265,32 @@ export const RPC_TIMEOUT_MS = 12000
  * @param call - receives a signal that aborts on timeout or on caller abort.
  * @param signal - the caller's cancellation.
  * @param timeoutMs - overrides the default deadline.
- * @returns the call's result, or a `client/timeout` error result.
+ * @param retries - extra attempts when a call stalls (reads are idempotent, and a
+ *                  stall through a tunnel is normally a half-open connection: the
+ *                  request went out and the reply did not come back, so one fresh
+ *                  attempt answers).
+ * @returns the call's result, or a `client/timeout` error result after the retries.
  */
 export async function callWithin<T>(
   label: string,
   call: (signal: AbortSignal) => Promise<RemoteResult<T>>,
   signal: AbortSignal,
   timeoutMs: number = RPC_TIMEOUT_MS,
+  retries = 0,
+): Promise<RemoteResult<T>> {
+  for (let attempt = 0; ; attempt++) {
+    const result = await callOnce(label, call, signal, timeoutMs)
+    if (result.ok || attempt >= retries) return result
+    if (result.error.code !== 'client/timeout') return result
+  }
+}
+
+/** One attempt under the deadline; see {@link callWithin}. */
+async function callOnce<T>(
+  label: string,
+  call: (signal: AbortSignal) => Promise<RemoteResult<T>>,
+  signal: AbortSignal,
+  timeoutMs: number,
 ): Promise<RemoteResult<T>> {
   if (signal.aborted) return { ok: false, error: { code: 'client/aborted', message: `${label}: aborted` } }
   const inner = new AbortController()
@@ -359,6 +378,8 @@ export async function walkManuscripts(
       `list ${dir || '/'}`,
       sig => remote.list(sessionId, locationOf(workspace, dir), sig),
       signal,
+      RPC_TIMEOUT_MS,
+      1,
     )
     if (!result.ok) {
       // A missing root or an unreadable directory is noted, not fatal.
@@ -414,6 +435,8 @@ export async function readDocument(
     `read ${path}`,
     sig => remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, sig),
     signal,
+    RPC_TIMEOUT_MS,
+    1,
   )
   if (!first.ok) return first
   if (afterVersion !== undefined && first.value.version === afterVersion) {
@@ -428,6 +451,8 @@ export async function readDocument(
       `read ${path} @${next}`,
       sig => remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, sig),
       signal,
+      RPC_TIMEOUT_MS,
+      1,
     )
     if (!page.ok) {
       // Byte-cap mid-file: return what we hold, marked truncated.

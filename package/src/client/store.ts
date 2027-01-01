@@ -10,6 +10,7 @@ import type { MdBlock } from './markdown/parse.ts'
 import { plainTextBlocks } from './markdown/parse.ts'
 import { parseDocument } from './markdown/render.tsx'
 import { changedLineRanges } from './markdown/diff.ts'
+import { getWatchEnabled } from './settings.ts'
 
 /** Immutable panel snapshot consumed by the view. */
 export interface PanelState {
@@ -73,6 +74,8 @@ export interface StoreHandle {
   open: (path: string, options?: { hostId?: string }) => void
   retry: () => void
   saveScroll: (top: number) => void
+  /** Re-arm or drop the `changes` streams after the watching setting changes. */
+  refreshWatchers: () => void
   dispose: () => void
 }
 
@@ -177,36 +180,48 @@ export function createStore(deps: StoreDeps): StoreHandle {
   const RESCAN_MIN_GAP_MS = 5000
   function scheduleDirRefresh(files: ManuscriptEntry[]): void {
     knownSignature = JSON.stringify(files.map(f => f.path))
-    if (dirAbort !== undefined) return
+    if (dirAbort !== undefined || !getWatchEnabled()) return
     dirAbort = new AbortController()
     void (async () => {
-      try {
-        // Root watch: the Session's absolute root (empty relative = the root).
-        for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ''), dirAbort.signal)) {
-          if (disposed || dirAbort?.signal.aborted) return
-          if (frame.kind !== 'change') continue
-          // A busy workspace (an agent writing files, git, a build) emits frames
-          // continuously; on a remote link an unthrottled rescan — a walk per
-          // frame — starves everything else in the panel.
-          clearTimeout(dirTimer)
-          const wait = Math.max(1200, RESCAN_MIN_GAP_MS - (Date.now() - lastRescanAt))
-          dirTimer = setTimeout(() => {
-            lastRescanAt = Date.now()
-            void (async () => {
-              rescanAbort?.abort()
-              rescanAbort = new AbortController()
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal)
-              if (disposed) return
-              const signature = JSON.stringify(listing.files.map(f => f.path))
-              if (signature !== knownSignature) {
-                knownSignature = signature
-                publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) })
-                writeListCache(listing.files)
-              }
-            })().catch(() => { /* rescan failure keeps the previous list */ })
-          }, wait)
-        }
-      } catch { /* root watch unsupported: list refreshes only manually/structurally */ }
+      // Root watch: the Session's absolute root (empty relative path = the root).
+      // A stream that ends or fails — a carrier change on a tunnel does this — is
+      // re-opened with capped backoff. Losing it silently would stop list freshness
+      // for the rest of the session, which reads to the user as "it stopped working".
+      let delay = 1000
+      while (!disposed && dirAbort !== undefined && !dirAbort.signal.aborted && getWatchEnabled()) {
+        let sawFrame = false
+        try {
+          for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ''), dirAbort.signal)) {
+            if (disposed || dirAbort?.signal.aborted) return
+            sawFrame = true
+            if (frame.kind !== 'change') continue
+            // A busy workspace (an agent writing files, git, a build) emits frames
+            // continuously; on a remote link an unthrottled rescan — a walk per
+            // frame — starves everything else in the panel.
+            clearTimeout(dirTimer)
+            const wait = Math.max(1200, RESCAN_MIN_GAP_MS - (Date.now() - lastRescanAt))
+            dirTimer = setTimeout(() => {
+              lastRescanAt = Date.now()
+              void (async () => {
+                rescanAbort?.abort()
+                rescanAbort = new AbortController()
+                const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal)
+                if (disposed) return
+                const signature = JSON.stringify(listing.files.map(f => f.path))
+                if (signature !== knownSignature) {
+                  knownSignature = signature
+                  publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) })
+                  writeListCache(listing.files)
+                }
+              })().catch(() => { /* rescan failure keeps the previous list */ })
+            }, wait)
+          }
+        } catch { /* unsupported or dropped: retried below */ }
+        if (disposed || dirAbort?.signal.aborted || !getWatchEnabled()) return
+        if (sawFrame) delay = 1000
+        await new Promise(resolve => setTimeout(resolve, delay))
+        delay = Math.min(15000, delay * 2)
+      }
     })()
   }
 
@@ -286,6 +301,13 @@ export function createStore(deps: StoreDeps): StoreHandle {
   let watchGeneration = 0
   let watchDebounce: ReturnType<typeof setTimeout> | undefined
   function startWatch(absolutePath: string, hostOverride?: string): void {
+    // Watching is the two long-lived `changes` streams. On a congested tunnel the
+    // Remote mux pauses every stream when its write queue backs up, so a user on a
+    // flaky link can turn this off and keep the panel responsive.
+    if (!getWatchEnabled()) {
+      publish({ watching: false })
+      return
+    }
     const gen = ++watchGeneration
     watchAbort?.abort()
     clearTimeout(watchDebounce)
@@ -349,6 +371,20 @@ export function createStore(deps: StoreDeps): StoreHandle {
     open: (path, options) => { void openDoc(path, false, undefined, options?.hostId) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },
     saveScroll,
+    refreshWatchers: () => {
+      if (disposed) return
+      if (!getWatchEnabled()) {
+        watchAbort?.abort()
+        watchAbort = undefined
+        dirAbort?.abort()
+        dirAbort = undefined
+        clearTimeout(dirTimer)
+        publish({ watching: false })
+        return
+      }
+      if (dirAbort === undefined && state.files.length > 0) scheduleDirRefresh(state.files)
+      if (state.doc !== undefined) startWatch(state.doc.absolutePath, openedHost)
+    },
     dispose: () => {
       disposed = true
       listRun++

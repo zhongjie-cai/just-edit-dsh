@@ -8,6 +8,7 @@ import { countLines, isManuscriptPath, walkManuscripts, relativizePath, absolute
 import { selbarPlacement } from '../package/src/client/selection.ts'
 import { sourceSliceForSelection } from '../package/src/client/markdown/quote.ts'
 import { EMPTY_FILTERS, filterManuscripts, matcher, matchesKind } from '../package/src/client/list-filters.ts'
+import { submitWithRecovery } from '../package/src/client/submit.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -504,11 +505,39 @@ describe('wire call deadline', () => {
     }
     expect(Date.now() - started, 'within the deadline').toBeLessThan(3000)
   })
+  it('retries one stalled read, which is how a half-open tunnel recovers', async () => {
+    let calls = 0
+    const result = await callWithin(
+      'list y',
+      () => {
+        calls += 1
+        return calls === 1
+          ? new Promise(resolve => { void resolve })
+          : Promise.resolve({ ok: true, value: 'second attempt' })
+      },
+      new AbortController().signal,
+      40,
+      1,
+    )
+    expect(calls, 'one retry after the stall').toBe(2)
+    expect(result.ok, 'the retry answered').toBe(true)
+  })
+  it('does not retry an answer that carries a real error', async () => {
+    let calls = 0
+    const result = await callWithin(
+      'list z',
+      () => { calls += 1; return Promise.resolve({ ok: false, error: { code: 'workspace-file/not-found', message: 'gone' } }) },
+      new AbortController().signal,
+      40,
+      2,
+    )
+    expect(calls, 'an error is an answer').toBe(1)
+    expect(result.ok).toBe(false)
+  })
   it('aborts the call it is wrapping when the deadline or the caller fires', async () => {
     let sawSignal: AbortSignal | undefined
     const outer = new AbortController()
-    const pending = callWithin('read y', sig => new Promise<never>(() => { sawSignal = sig }), outer.signal, 30)
-    const result = await pending
+    const result = await callWithin('read y', sig => new Promise<never>(() => { sawSignal = sig }), outer.signal, 30)
     expect(result.ok).toBe(false)
     expect(sawSignal?.aborted, 'the stalled call is released').toBe(true)
     outer.abort()
@@ -517,3 +546,54 @@ describe('wire call deadline', () => {
     if (!aborted.ok) expect(aborted.error.code).toBe('client/aborted')
   })
 })
+
+describe('sending with a lost reply', () => {
+  const never = () => new Promise<never>(() => { /* no reply */ })
+  it('a real reply wins', async () => {
+    const outcome = await submitWithRecovery({
+      send: async () => ({ ok: true }),
+      landed: () => false,
+      timeoutMs: 50,
+      pollMs: 25,
+    })
+    expect(outcome.kind).toBe('accepted')
+  })
+  it('settles as delivered once the Session shows the request, without waiting out the deadline', async () => {
+    const started = Date.now()
+    let sends = 0
+    const outcome = await submitWithRecovery({
+      send: () => { sends += 1; return never() },
+      landed: () => sends > 0 && Date.now() - started > 60,
+      timeoutMs: 4000,
+      pollMs: 25,
+    })
+    expect(outcome.kind, 'observed delivery beats the missing reply').toBe('landed')
+    expect(Date.now() - started, 'no full deadline spent waiting').toBeLessThan(3000)
+  })
+  it('re-sends the identical request while nothing shows up (the Host accepts it once)', async () => {
+    let sends = 0
+    const outcome = await submitWithRecovery({
+      send: () => {
+        sends += 1
+        return sends < 3 ? never() : Promise.resolve({ ok: true })
+      },
+      landed: () => false,
+      timeoutMs: 40,
+      pollMs: 25,
+      attempts: 3,
+    })
+    expect(sends, 'two stalls then an answer').toBe(3)
+    expect(outcome.kind).toBe('accepted')
+  })
+  it('reports an error instead of pretending, when nothing answers and nothing shows', async () => {
+    const outcome = await submitWithRecovery({
+      send: async () => ({ ok: false, error: { code: 'session/not-found', message: 'no such session' } }),
+      landed: () => false,
+      timeoutMs: 40,
+      pollMs: 25,
+    })
+    expect(outcome.kind).toBe('error')
+    if (outcome.kind === 'error') expect(outcome.message).toBe('no such session')
+  })
+})
+

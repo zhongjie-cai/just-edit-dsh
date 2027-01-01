@@ -15,7 +15,7 @@ import { ReviewJumpChip } from './review-jump.tsx'
 import { setReviewOpener, type JumpTarget } from './jump.ts'
 import { PluginSettings } from './plugin-settings.tsx'
 import { parseFileResource, isManuscriptPath, basenameOfPath, relativizePath, sessionWorkspace } from './fs.ts'
-import { loadReplacePreview, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
+import { loadReplacePreview, loadWatchEnabled, getReplacePreview, noteShiftClick, shiftClickActive } from './settings.ts'
 
 /** Published bundle identity; one place to change when the npm name changes. */
 export const PACKAGE_ID = '@zhongjie-cai/just-edit-review'
@@ -49,6 +49,7 @@ export function apply(ctx: any): void {
   // and with it off a Shift+click still routes one manuscript to the panel.
   // Loading reads localStorage once per activation.
   loadReplacePreview()
+  loadWatchEnabled()
   ctx.effect(() => {
     if (typeof document === 'undefined') return
     const onClick = (event: MouseEvent): void => { if (event.shiftKey) noteShiftClick() }

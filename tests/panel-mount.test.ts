@@ -72,7 +72,7 @@ function makeRemote() {
 }
 
 /** Mount the registered panel; returns handles for driving and cleanup. */
-async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean; execHost?: { id: string; cwd: string }; keepStorage?: boolean }) {
+async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?: { noSidebar?: boolean; execHost?: { id: string; cwd: string }; keepStorage?: boolean; stallPrompt?: boolean }) {
   const { zh } = await import('../package/src/client/locales.ts')
   const { apply } = await import('../package/src/client/index.ts')
   const t = (k: string) => zh[k] ?? k
@@ -129,6 +129,9 @@ async function mountPanel(remoteOverride?: ReturnType<typeof makeRemote>, opts?:
           prompt: async (content: { type: string; text: string }[], mode: string) => {
             prompts.push(content[0].text)
             promptModes.push(mode)
+            // A tunnel that swallows the response: the Host took the input, the
+            // browser never learns it. The panel must recover from observation.
+            if (opts?.stallPrompt === true) return new Promise<{ ok: boolean }>(() => { /* no reply */ })
             return { ok: true, value: { requestId: 'r1' } }
           },
         },
@@ -1047,6 +1050,76 @@ describe('panel mount', () => {
     } finally {
       restore()
     }
+  })
+
+  it('a send whose reply is lost settles by observing the Session, not by spinning', async () => {
+    const restore = patchRects()
+    try {
+      const { host, t, prompts, flush, cleanup, click, setSession, act } = await mountPanel(undefined, { stallPrompt: true })
+      await openDoc(host, t, flush, click)
+      await selectAndOpenDialog(host, t, click)
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))!
+      await click(send)
+      await act(async () => { await new Promise(r => setTimeout(r, 80)) })
+      expect(prompts.length, 'the request reached the wire').toBe(1)
+      expect(host.querySelector('.je-dialog'), 'still unanswered, dialog stays').not.toBeNull()
+
+      // The Host did take it: the submission now sits in the Session's pending queue.
+      setSession({ running: false, pendingSubmissions: [{ requestId: 'r1', text: prompts[0], time: Date.now(), placement: 'chat', attachments: [] }] })
+      // Re-render first (that is what refreshes the observation the send reads),
+      // then give the recovery's poll real time to notice it.
+      await flush()
+      await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+      await flush()
+
+      expect(host.querySelector('.je-dialog'), 'the dialog closes instead of stuck on 发送中').toBeNull()
+      expect(host.textContent, 'the panel says what happened').toContain(t('dialog.lostReply'))
+      expect(prompts.length, 'delivery was observed, so nothing was re-sent').toBe(1)
+      await cleanup()
+    } finally {
+      restore()
+    }
+  })
+
+  it('the watching switch takes the change streams down and brings them back', async () => {
+    let opened = 0
+    const base = makeRemote()
+    const counting = {
+      ...base,
+      changes(s: unknown, l: { path: string }, signal?: AbortSignal) {
+        opened += 1
+        return base.changes(s, l, signal)
+      },
+    }
+    const { host, t, flush, cleanup, click } = await mountPanel(counting as never)
+    await openDoc(host, t, flush, click)
+    await flush()
+    expect(opened, 'the file watch and the root watch are live').toBeGreaterThanOrEqual(2)
+    expect(host.querySelector('.je-watch')?.className).toContain('je-watch-on')
+
+    const { setWatchEnabled } = await import('../package/src/client/settings.ts')
+    try {
+      const gear = Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === t('settings.title'))!
+      await click(gear)
+      const row = Array.from(host.querySelectorAll('.je-settings-row')).find(r => r.textContent?.includes(t('settings.watch')))
+      if (row === undefined) throw new Error('watching row missing from the settings view')
+      const off = Array.from(row.querySelectorAll('button')).find(b => b.textContent === t('settings.off'))!
+      const before = opened
+      await click(off)
+      await flush()
+      expect(localStorage.getItem('just-edit-review:watch'), 'the switch persists').toBe('0')
+      expect(host.querySelector('.je-watch')?.className, 'the header says no live watch').toContain('je-watch-off')
+      expect(opened, 'turning it off opens nothing new').toBe(before)
+
+      const on = Array.from(row.querySelectorAll('button')).find(b => b.textContent === t('settings.on'))!
+      await click(on)
+      await flush()
+      expect(opened, 'turning it back on re-arms the streams').toBeGreaterThan(before)
+      expect(host.querySelector('.je-watch')?.className).toContain('je-watch-on')
+    } finally {
+      setWatchEnabled(true)
+    }
+    await cleanup()
   })
 
   it('reports the loaded build in the panel settings view', async () => {

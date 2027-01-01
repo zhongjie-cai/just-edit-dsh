@@ -111,6 +111,8 @@ var zh = {
   "dialog.cancel": "\u53D6\u6D88",
   "dialog.hint": "Ctrl+Enter \u53D1\u9001",
   "dialog.failed": "\u53D1\u9001\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+  "dialog.lostReply": "\u6CA1\u6536\u5230\u56DE\u6267\uFF0C\u4F46\u4F1A\u8BDD\u5DF2\u63A5\u624B\u8FD9\u6761\u8BF7\u6C42\uFF08\u6CA1\u6709\u91CD\u590D\u53D1\u9001\uFF09\u3002",
+  "dialog.noReply": "Host \u6CA1\u6709\u56DE\u5E94\u3002\u8BF7\u5148\u786E\u8BA4\u4F1A\u8BDD\u91CC\u662F\u5426\u5DF2\u51FA\u73B0\u8FD9\u6761\u8BF7\u6C42\uFF0C\u518D\u51B3\u5B9A\u662F\u5426\u91CD\u53D1\u3002",
   "dialog.unavailable": "\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528\uFF08\u53EF\u80FD\u5C1A\u672A\u6253\u5F00\u6216\u5DF2\u5173\u95ED\uFF09\u3002",
   "dialog.escWarn": "\u518D\u6309\u4E00\u6B21 Esc \u5C06\u5173\u95ED\u5E76\u4E22\u5F03\u8349\u7A3F\u3002",
   "dialog.sourceQuote": "\u5F15\u7528\u4E3A Markdown \u6E90\u7801",
@@ -123,6 +125,8 @@ var zh = {
   "settings.replace": "\u63A5\u7BA1 Markdown / \u6587\u672C\u6587\u4EF6\uFF08\u53D6\u4EE3\u5185\u7F6E\u9884\u89C8\uFF09",
   "settings.title": "\u5BA1\u9605\u9762\u677F\u8BBE\u7F6E",
   "settings.replaceHint": "\u5F00\u542F\u540E\uFF0C\u5168\u4EA7\u54C1\u7684 .md/.txt \u94FE\u63A5\u90FD\u6539\u5728\u5BA1\u9605\u9762\u677F\u6253\u5F00\uFF1B\u5173\u95ED\u65F6\u4EC5\u6309\u4F4F Shift \u70B9\u51FB .md/.txt \u4F1A\u8FDB\u5BA1\u9605\u9762\u677F\uFF0C\u5176\u4F59\u8D70\u5185\u7F6E\u9884\u89C8\u3002",
+  "settings.watch": "\u5B9E\u65F6\u76D1\u542C\u6587\u4EF6\u53D8\u5316",
+  "settings.watchHint": "\u5173\u95ED\u540E\u9762\u677F\u4E0D\u518D\u4FDD\u6301\u6587\u4EF6\u53D8\u5316\u6D41\uFF1A\u5916\u7F51/\u96A7\u9053\u62E5\u5835\u65F6\uFF0C\u540C\u4E00\u6761\u591A\u8DEF\u590D\u7528\u8FDE\u63A5\u4E0A\u7684\u6240\u6709\u6D41\u4F1A\u88AB\u4E00\u8D77\u5361\u4F4F\uFF0C\u8FD9\u65F6\u5173\u6389\u5B83\u6362\u53D6\u9762\u677F\u54CD\u5E94\u901F\u5EA6\uFF1B\u6539\u7A3F\u540E\u70B9 \u27F3 \u624B\u52A8\u5237\u65B0\u3002",
   "settings.version": "\u63D2\u4EF6\u7248\u672C",
   "settings.versionHint": "\u5F53\u524D\u6D4F\u89C8\u5668\u5DF2\u52A0\u8F7D\u7684\u63D2\u4EF6\u7248\u672C\uFF1B\u5347\u7EA7\u540E\u8981\u5237\u65B0\u9875\u9762\uFF08\u624B\u673A\u6D4F\u89C8\u5668\u540C\u6837\uFF09\u624D\u4F1A\u751F\u6548\u3002",
   "settings.on": "\u5F00",
@@ -216,6 +220,8 @@ var en = {
   "dialog.cancel": "Cancel",
   "dialog.hint": "Ctrl+Enter to send",
   "dialog.failed": "Failed to send, please retry.",
+  "dialog.lostReply": "No reply arrived, but the Session took this request (it was not sent twice).",
+  "dialog.noReply": "The Host did not answer. Check whether this request already appears in the conversation before resending.",
   "dialog.unavailable": "The current session is unavailable (not open or closed).",
   "dialog.escWarn": "Press Esc again to close; the draft will be lost.",
   "dialog.sourceQuote": "quoted from Markdown source",
@@ -228,6 +234,8 @@ var en = {
   "settings.replace": "Take over Markdown / text files (replace the built-in preview)",
   "settings.title": "Review panel settings",
   "settings.replaceHint": "On: every .md/.txt link opens in the review panel. Off: only Shift+click on a .md/.txt opens it here; other links use the built-in preview.",
+  "settings.watch": "Watch files for changes",
+  "settings.watchHint": "Off: the panel stops holding file-change streams. On a congested tunnel every stream on the shared multiplexed connection stalls together, so switching this off buys responsiveness \u2014 press \u27F3 after an edit to refresh.",
   "settings.version": "Plugin version",
   "settings.versionHint": "The version this browser has loaded; refresh the page (phone browsers too) after an update.",
   "settings.on": "On",
@@ -896,8 +904,14 @@ var panel_default = `/* just-edit review panel styles. Classes are prefixed \`je
   100% { background: transparent; }
 }
 
-/* ---- list filters ---- */
-.je-filterrow {
+/* A transient note under the status row: what happened to an action whose
+   confirmation never came back. Read-only, so it announces itself politely. */
+.je-notice {
+  border-left: 2px solid var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.6));
+  padding-left: 6px;
+}
+
+/* ---- list filters ---- */.je-filterrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1137,7 +1151,14 @@ var SKIP_DIRECTORY_NAMES = [
 var MAX_WALK_CALLS = 240;
 var MAX_WALK_MS = 6e4;
 var RPC_TIMEOUT_MS = 12e3;
-async function callWithin(label, call, signal, timeoutMs = RPC_TIMEOUT_MS) {
+async function callWithin(label, call, signal, timeoutMs = RPC_TIMEOUT_MS, retries = 0) {
+  for (let attempt = 0; ; attempt++) {
+    const result = await callOnce(label, call, signal, timeoutMs);
+    if (result.ok || attempt >= retries) return result;
+    if (result.error.code !== "client/timeout") return result;
+  }
+}
+async function callOnce(label, call, signal, timeoutMs) {
   if (signal.aborted) return { ok: false, error: { code: "client/aborted", message: `${label}: aborted` } };
   const inner = new AbortController();
   const onOuter = () => inner.abort();
@@ -1191,7 +1212,9 @@ async function walkManuscripts(remote, sessionId, workspace, signal, onProgress)
     const result = await callWithin(
       `list ${dir || "/"}`,
       (sig) => remote.list(sessionId, locationOf(workspace, dir), sig),
-      signal
+      signal,
+      RPC_TIMEOUT_MS,
+      1
     );
     if (!result.ok) {
       if (result.error.code !== "workspace-file/not-found") errors.push(`${dir || "/"}: ${result.error.code}`);
@@ -1225,7 +1248,9 @@ async function readDocument(remote, sessionId, path, signal, afterVersion, works
   const first = await callWithin(
     `read ${path}`,
     (sig) => remote.read(sessionId, location, { offset: 1, limit: READ_PAGE_LIMIT }, sig),
-    signal
+    signal,
+    RPC_TIMEOUT_MS,
+    1
   );
   if (!first.ok) return first;
   if (afterVersion !== void 0 && first.value.version === afterVersion) {
@@ -1238,7 +1263,9 @@ async function readDocument(remote, sessionId, path, signal, afterVersion, works
     const page = await callWithin(
       `read ${path} @${next}`,
       (sig) => remote.read(sessionId, location, { offset: next, limit: READ_PAGE_LIMIT }, sig),
-      signal
+      signal,
+      RPC_TIMEOUT_MS,
+      1
     );
     if (!page.ok) {
       if (page.error.code === "workspace-file/too-large") {
@@ -1884,6 +1911,73 @@ function changedLineRanges(before, after) {
   return ranges;
 }
 
+// package/src/client/settings.ts
+var REPLACE_KEY = "just-edit-review:replace";
+var replacePreview = false;
+var listeners = /* @__PURE__ */ new Set();
+function loadReplacePreview() {
+  try {
+    replacePreview = localStorage.getItem(REPLACE_KEY) === "1";
+  } catch {
+    replacePreview = false;
+  }
+  return replacePreview;
+}
+function getReplacePreview() {
+  return replacePreview;
+}
+function setReplacePreview(value) {
+  replacePreview = value;
+  try {
+    if (value) localStorage.setItem(REPLACE_KEY, "1");
+    else localStorage.removeItem(REPLACE_KEY);
+  } catch {
+  }
+  for (const listener of listeners) listener();
+}
+function subscribeReplace(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+var WATCH_KEY = "just-edit-review:watch";
+var watchEnabled = true;
+var watchListeners = /* @__PURE__ */ new Set();
+function loadWatchEnabled() {
+  try {
+    watchEnabled = localStorage.getItem(WATCH_KEY) !== "0";
+  } catch {
+    watchEnabled = true;
+  }
+  return watchEnabled;
+}
+function getWatchEnabled() {
+  return watchEnabled;
+}
+function setWatchEnabled(value) {
+  watchEnabled = value;
+  try {
+    if (value) localStorage.removeItem(WATCH_KEY);
+    else localStorage.setItem(WATCH_KEY, "0");
+  } catch {
+  }
+  for (const listener of watchListeners) listener();
+}
+function subscribeWatch(listener) {
+  watchListeners.add(listener);
+  return () => {
+    watchListeners.delete(listener);
+  };
+}
+var lastShiftClickAt = 0;
+function noteShiftClick() {
+  lastShiftClickAt = Date.now();
+}
+function shiftClickActive(windowMs = 400) {
+  return Date.now() - lastShiftClickAt <= windowMs;
+}
+
 // package/src/client/store.ts
 var STORAGE_PREFIX = "just-edit-review:";
 function createStore(deps) {
@@ -1973,33 +2067,42 @@ function createStore(deps) {
   const RESCAN_MIN_GAP_MS = 5e3;
   function scheduleDirRefresh(files) {
     knownSignature = JSON.stringify(files.map((f) => f.path));
-    if (dirAbort !== void 0) return;
+    if (dirAbort !== void 0 || !getWatchEnabled()) return;
     dirAbort = new AbortController();
     void (async () => {
-      try {
-        for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ""), dirAbort.signal)) {
-          if (disposed || dirAbort?.signal.aborted) return;
-          if (frame.kind !== "change") continue;
-          clearTimeout(dirTimer);
-          const wait = Math.max(1200, RESCAN_MIN_GAP_MS - (Date.now() - lastRescanAt));
-          dirTimer = setTimeout(() => {
-            lastRescanAt = Date.now();
-            void (async () => {
-              rescanAbort?.abort();
-              rescanAbort = new AbortController();
-              const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal);
-              if (disposed) return;
-              const signature = JSON.stringify(listing.files.map((f) => f.path));
-              if (signature !== knownSignature) {
-                knownSignature = signature;
-                publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) });
-                writeListCache(listing.files);
-              }
-            })().catch(() => {
-            });
-          }, wait);
+      let delay = 1e3;
+      while (!disposed && dirAbort !== void 0 && !dirAbort.signal.aborted && getWatchEnabled()) {
+        let sawFrame = false;
+        try {
+          for await (const frame of deps.remote.changes(deps.sessionId, locationOf(ws(), ""), dirAbort.signal)) {
+            if (disposed || dirAbort?.signal.aborted) return;
+            sawFrame = true;
+            if (frame.kind !== "change") continue;
+            clearTimeout(dirTimer);
+            const wait = Math.max(1200, RESCAN_MIN_GAP_MS - (Date.now() - lastRescanAt));
+            dirTimer = setTimeout(() => {
+              lastRescanAt = Date.now();
+              void (async () => {
+                rescanAbort?.abort();
+                rescanAbort = new AbortController();
+                const listing = await walkManuscripts(deps.remote, deps.sessionId, ws(), rescanAbort.signal);
+                if (disposed) return;
+                const signature = JSON.stringify(listing.files.map((f) => f.path));
+                if (signature !== knownSignature) {
+                  knownSignature = signature;
+                  publish({ files: listing.files, listTruncated: listing.truncated, listErrors: listing.errors.length, listErrorDetails: listing.errors.slice(0, 6) });
+                  writeListCache(listing.files);
+                }
+              })().catch(() => {
+              });
+            }, wait);
+          }
+        } catch {
         }
-      } catch {
+        if (disposed || dirAbort?.signal.aborted || !getWatchEnabled()) return;
+        if (sawFrame) delay = 1e3;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = Math.min(15e3, delay * 2);
       }
     })();
   }
@@ -2079,6 +2182,10 @@ function createStore(deps) {
   let watchGeneration = 0;
   let watchDebounce;
   function startWatch(absolutePath, hostOverride) {
+    if (!getWatchEnabled()) {
+      publish({ watching: false });
+      return;
+    }
     const gen = ++watchGeneration;
     watchAbort?.abort();
     clearTimeout(watchDebounce);
@@ -2146,6 +2253,20 @@ function createStore(deps) {
       if (state.current !== void 0) void openDoc(state.current, false);
     },
     saveScroll,
+    refreshWatchers: () => {
+      if (disposed) return;
+      if (!getWatchEnabled()) {
+        watchAbort?.abort();
+        watchAbort = void 0;
+        dirAbort?.abort();
+        dirAbort = void 0;
+        clearTimeout(dirTimer);
+        publish({ watching: false });
+        return;
+      }
+      if (dirAbort === void 0 && state.files.length > 0) scheduleDirRefresh(state.files);
+      if (state.doc !== void 0) startWatch(state.doc.absolutePath, openedHost);
+    },
     dispose: () => {
       disposed = true;
       listRun++;
@@ -2355,42 +2476,52 @@ function buildReviewMessage(input) {
   ].join("\n");
 }
 
-// package/src/client/settings.ts
-var REPLACE_KEY = "just-edit-review:replace";
-var replacePreview = false;
-var listeners = /* @__PURE__ */ new Set();
-function loadReplacePreview() {
+// package/src/client/submit.ts
+var NO_REPLY = Symbol("no-reply");
+var LANDED = Symbol("landed");
+async function attemptWithin(call, timeoutMs, landed, pollMs) {
+  let timer;
+  let poll;
   try {
-    replacePreview = localStorage.getItem(REPLACE_KEY) === "1";
-  } catch {
-    replacePreview = false;
+    return await Promise.race([
+      call,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(NO_REPLY), timeoutMs);
+      }),
+      new Promise((resolve) => {
+        poll = setInterval(() => {
+          if (landed()) {
+            clearInterval(poll);
+            resolve(LANDED);
+          }
+        }, pollMs);
+      })
+    ]);
+  } finally {
+    if (timer !== void 0) clearTimeout(timer);
+    if (poll !== void 0) clearInterval(poll);
   }
-  return replacePreview;
 }
-function getReplacePreview() {
-  return replacePreview;
-}
-function setReplacePreview(value) {
-  replacePreview = value;
-  try {
-    if (value) localStorage.setItem(REPLACE_KEY, "1");
-    else localStorage.removeItem(REPLACE_KEY);
-  } catch {
+var FINAL_CODES = /* @__PURE__ */ new Set(["session/not-found", "session/closed", "gateway/cancelled", "gateway/peer-disposed", "remote-access/denied"]);
+async function submitWithRecovery(options) {
+  const timeoutMs = options.timeoutMs ?? 8e3;
+  const attempts = Math.max(1, options.attempts ?? 3);
+  const pollMs = Math.max(25, options.pollMs ?? 250);
+  let lastError = "";
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const reply = await attemptWithin(options.send(), timeoutMs, options.landed, pollMs);
+    if (reply === LANDED) return { kind: "landed" };
+    if (reply === NO_REPLY) {
+      if (options.landed()) return { kind: "landed" };
+      continue;
+    }
+    if (reply.ok) return { kind: "accepted" };
+    lastError = reply.error?.message ?? "prompt failed";
+    if (reply.error?.code !== void 0 && FINAL_CODES.has(reply.error.code)) return { kind: "error", message: lastError };
+    if (options.landed()) return { kind: "landed" };
   }
-  for (const listener of listeners) listener();
-}
-function subscribeReplace(listener) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-var lastShiftClickAt = 0;
-function noteShiftClick() {
-  lastShiftClickAt = Date.now();
-}
-function shiftClickActive(windowMs = 400) {
-  return Date.now() - lastShiftClickAt <= windowMs;
+  if (options.landed()) return { kind: "landed" };
+  return { kind: "error", message: lastError };
 }
 
 // package/src/client/list-filters.ts
@@ -2451,7 +2582,7 @@ function saveFilters(filters) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.8" : "dev";
+var PLUGIN_VERSION = true ? "0.8.9" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -2531,6 +2662,15 @@ function ReviewPanel(props) {
   const selector = typeof useSession === "function";
   const running = selector ? useSession((s) => s?.running === true) : false;
   const queuedCount = selector ? useSession((s) => (s?.pendingSubmissions ?? []).filter((p) => typeof p.text === "string" && p.text.startsWith(`\u3010${t("prompt.tag")}`)).length) : 0;
+  const queuedBlob = selector ? useSession((s) => (s?.pendingSubmissions ?? []).map((p) => typeof p.text === "string" ? p.text.slice(0, 160) : "").join("\0")) : "";
+  const liveSession = (0, import_react2.useRef)({ running, queuedBlob });
+  liveSession.current = { running, queuedBlob };
+  const [notice, setNotice] = (0, import_react2.useState)();
+  (0, import_react2.useEffect)(() => {
+    if (notice === void 0) return;
+    const timer = setTimeout(() => setNotice(void 0), 8e3);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const imgCache = (0, import_react2.useRef)(/* @__PURE__ */ new Map());
   const imgPending = (0, import_react2.useRef)(/* @__PURE__ */ new Set());
   const [imgTick, setImgTick] = (0, import_react2.useState)(0);
@@ -2679,7 +2819,14 @@ function ReviewPanel(props) {
     setReplacePreview(on);
     setReplace(on);
   };
+  const [watch, setWatch] = (0, import_react2.useState)(getWatchEnabled);
+  const toggleWatch = (on) => {
+    setWatchEnabled(on);
+    setWatch(on);
+    storeRef.current?.refreshWatchers();
+  };
   (0, import_react2.useEffect)(() => subscribeReplace(() => setReplace(getReplacePreview)), []);
+  (0, import_react2.useEffect)(() => subscribeWatch(() => setWatch(getWatchEnabled)), []);
   const dialogRef = (0, import_react2.useRef)(null);
   const prevFocus = (0, import_react2.useRef)(null);
   const toastTtl = 2600;
@@ -2941,13 +3088,19 @@ function ReviewPanel(props) {
         return;
       }
       const mode = sendMode === "steer" && running ? "steer" : "queue";
-      const result = await binding.session.prompt([{ type: "text", text }], mode);
-      if (!result.ok) {
-        setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: result.error?.message ?? t("dialog.failed") });
+      const wasRunning = liveSession.current.running;
+      const marker = text.slice(0, 160);
+      const outcome = await submitWithRecovery({
+        send: () => binding.session.prompt([{ type: "text", text }], mode),
+        landed: () => liveSession.current.queuedBlob.includes(marker) || liveSession.current.running && !wasRunning
+      });
+      if (outcome.kind === "error") {
+        setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: outcome.message || t("dialog.noReply") });
         return;
       }
       setDialog(void 0);
       window.getSelection()?.removeAllRanges();
+      if (outcome.kind === "landed") setNotice(t("dialog.lostReply"));
     } catch (error) {
       setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: String(error?.message ?? error) });
     }
@@ -3050,7 +3203,7 @@ function ReviewPanel(props) {
   }, title: t("settings.title") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     recordAnchor();
     store.open(st.current);
-  }, title: t("doc.reload") }, "\u27F3")), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("settings.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("settings.title")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("action.editTitle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
+  }, title: t("doc.reload") }, "\u27F3")), notice !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg je-notice", role: "status" }, notice), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("settings.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("settings.title")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.watch")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(true) }, t("settings.on")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(false) }, t("settings.off"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.watchHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("action.editTitle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
     "input",
     {
       className: "je-input je-action-label",
@@ -3406,6 +3559,7 @@ function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "just-edit-review: dictionaries");
   const t = ctx.locale.bind(NS);
   loadReplacePreview();
+  loadWatchEnabled();
   ctx.effect(() => {
     if (typeof document === "undefined") return;
     const onClick = (event) => {

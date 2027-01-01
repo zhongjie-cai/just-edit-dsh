@@ -632,8 +632,14 @@
   100% { background: transparent; }
 }
 
-/* ---- list filters ---- */
-.je-filterrow {
+/* A transient note under the status row: what happened to an action whose
+   confirmation never came back. Read-only, so it announces itself politely. */
+.je-notice {
+  border-left: 2px solid var(--dsw-alias-warning-bg-color, rgba(255, 196, 87, 0.6));
+  padding-left: 6px;
+}
+
+/* ---- list filters ---- */.je-filterrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
