@@ -8,8 +8,8 @@ import { sourceSliceForSelection } from './markdown/quote.ts'
 import { selectionBounds } from './selection.ts'
 import { selbarPlacement } from './selection.ts'
 import type { SelectionBounds } from './selection.ts'
-import { buildReviewMessage, REVIEW_ACTIONS } from './prompt.ts'
-import type { ReviewAction } from './prompt.ts'
+import { buildReviewMessage, DEFAULT_SCOPE, EDIT_SCOPES, REVIEW_ACTIONS } from './prompt.ts'
+import type { EditScope, ReviewAction } from './prompt.ts'
 import { fileAddress, isManuscriptPath, parseFileResource, relativizePath, resolveDocLink, sessionWorkspace } from './fs.ts'
 import { getReplacePreview, setReplacePreview, subscribeReplace } from './settings.ts'
 import { EMPTY_FILTERS, filterManuscripts, loadFilters, saveFilters } from './list-filters.ts'
@@ -40,6 +40,8 @@ interface DialogState {
   quote: string
   fromSource: boolean
   description: string
+  /** How far the agent may reach beyond the selection (see `EditScope`). */
+  scope: EditScope
   /** Custom action instruction (replaces the generic instruction line). */
   instruction?: string
   error?: string
@@ -58,6 +60,7 @@ interface CustomAction {
 
 const MODE_KEY = 'just-edit-review:mode'
 const ACTIONS_KEY = 'just-edit-review:actions'
+const SCOPE_KEY = 'just-edit-review:scope'
 
 function readStoredMode(): 'queue' | 'steer' {
   try { return localStorage.getItem(MODE_KEY) === 'steer' ? 'steer' : 'queue' } catch { return 'queue' }
@@ -65,6 +68,17 @@ function readStoredMode(): 'queue' | 'steer' {
 
 function storeMode(mode: 'queue' | 'steer'): void {
   try { localStorage.setItem(MODE_KEY, mode) } catch { /* best-effort */ }
+}
+
+function readStoredScope(): EditScope {
+  try {
+    const raw = localStorage.getItem(SCOPE_KEY)
+    return EDIT_SCOPES.includes(raw as EditScope) ? (raw as EditScope) : DEFAULT_SCOPE
+  } catch { return DEFAULT_SCOPE }
+}
+
+function storeScope(scope: EditScope): void {
+  try { localStorage.setItem(SCOPE_KEY, scope) } catch { /* best-effort */ }
 }
 
 function readStoredActions(): CustomAction[] {
@@ -309,6 +323,9 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [excludeDraft, setExcludeDraft] = useState('')
   const listBoxRef = useRef<HTMLDivElement | null>(null)
   const [sendMode, setSendMode] = useState<'queue' | 'steer'>(readStoredMode)
+  // The scope pick is a preference like the send mode: paragraph by default, then
+  // whatever the user last chose.
+  const [scope, setScope] = useState<EditScope>(readStoredScope)
   const [customActions, setCustomActions] = useState<CustomAction[]>(readStoredActions)
   const [showActions, setShowActions] = useState(false)
   const [replace, setReplace] = useState(getReplacePreview)
@@ -549,7 +566,7 @@ export function ReviewPanel(props: any): React.ReactNode {
   const openDialog = (action: ReviewAction): void => {
     if (selMenu === undefined) return
     const { quote, fromSource } = quoteFor(selMenu.bounds)
-    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: '', instruction: action.instruction, sending: false })
+    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: '', scope, instruction: action.instruction, sending: false })
     setSelMenu(undefined)
   }
 
@@ -565,13 +582,16 @@ export function ReviewPanel(props: any): React.ReactNode {
       quoteEnd: t('prompt.quoteEnd'),
       descriptionLabel: t('prompt.descriptionLabel'),
       emptyDescription: t('prompt.emptyDescription'),
-      constraints: {
-        modify: t('prompt.constraint.modify'),
-        insert: t('prompt.constraint.insert'),
-        delete: t('prompt.constraint.delete'),
+      // How (action nuance) and how far (chosen scope) are separate lines: the
+      // scope used to be welded into the action wording and could not be changed.
+      actionNotes: {
+        modify: t('action.note.modify'),
+        insert: t('action.note.insert'),
+        delete: t('action.note.delete'),
         // Custom actions carry their own instruction, so they land here.
-        default: t('prompt.constraint.default'),
+        default: t('action.note.default'),
       },
+      scopes: Object.fromEntries(EDIT_SCOPES.map(s => [s, t(`scope.line.${s}`)])),
     }
     const text = buildReviewMessage({
       action: dialog.action,
@@ -581,6 +601,7 @@ export function ReviewPanel(props: any): React.ReactNode {
       endLine: dialog.bounds.endLine,
       selection: dialog.quote,
       description: dialog.description,
+      scope: dialog.scope,
       copy,
     })
     setDialog({ ...dialog, sending: true, error: undefined })
@@ -985,6 +1006,20 @@ export function ReviewPanel(props: any): React.ReactNode {
               <button type="button" className={`je-seg ${sendMode === 'queue' ? 'je-seg-on' : ''}`} onClick={() => { setSendMode('queue'); storeMode('queue') }}>{t('mode.queue')}</button>
               <button type="button" className={`je-seg ${sendMode === 'steer' ? 'je-seg-on' : ''}`} disabled={!running} title={running ? t('mode.steerHint') : t('mode.steerIdle')} onClick={() => { setSendMode('steer'); storeMode('steer') }}>{t('mode.steer')}</button>
               {sendMode === 'steer' && !running && <span className="je-note">{t('mode.steerIdle')}</span>}
+            </div>
+            <div className="je-settings-row">
+              <span className="je-hint" title={t('scope.hint')}>{t('scope.label')}</span>
+              <span className="je-spacer" />
+              {EDIT_SCOPES.map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`je-seg ${dialog.scope === s ? 'je-seg-on' : ''}`}
+                  title={t(`scope.line.${s}`)}
+                  aria-pressed={dialog.scope === s}
+                  onClick={() => { setDialog({ ...dialog, scope: s }); setScope(s); storeScope(s) }}
+                >{t(`scope.${s}`)}</button>
+              ))}
             </div>
             <div className="je-dialog-actions">
               <span className="je-hint">{t('dialog.hint')}</span>

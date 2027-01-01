@@ -22,6 +22,18 @@ export const REVIEW_ACTIONS: ReviewAction[] = [
   { id: 'delete', labelKey: 'action.delete' },
 ]
 
+/**
+ * How far the agent may reach beyond the selection. The panel used to bake this
+ * into the per-action wording ("…不改文件其余部分"), which the user could not
+ * change per request; it is now an explicit choice in the dialog.
+ */
+export type EditScope = 'paragraph' | 'document' | 'directory' | 'workspace'
+
+export const EDIT_SCOPES: readonly EditScope[] = ['paragraph', 'document', 'directory', 'workspace']
+
+/** The conservative default: touch the picked passage and nothing else. */
+export const DEFAULT_SCOPE: EditScope = 'paragraph'
+
 /** Inputs for one request. */
 export interface RequestInput {
   action: ReviewAction
@@ -31,6 +43,8 @@ export interface RequestInput {
   endLine?: number
   selection: string
   description: string
+  /** How far the edit may reach; drives the closing scope line. */
+  scope: EditScope
   /** Localized pieces supplied by the caller (kept out of code by design). */
   copy: {
     tag: string
@@ -41,8 +55,10 @@ export interface RequestInput {
     quoteEnd: string
     descriptionLabel: string
     emptyDescription: string
-    /** Per-action closing constraints; unknown ids (custom actions) fall back to `default`. */
-    constraints: Record<string, string>
+    /** Per-action nuance ("how"); unknown ids (custom actions) fall back to `default`. */
+    actionNotes: Record<string, string>
+    /** Per-scope limit ("how far"), keyed by {@link EditScope}. */
+    scopes: Record<string, string>
   }
 }
 
@@ -67,6 +83,7 @@ export function buildReviewMessage(input: RequestInput): string {
     '',
     `${input.copy.descriptionLabel}：${description}`,
     '',
-    input.copy.constraints[input.action.id] ?? input.copy.constraints.default,
+    input.copy.actionNotes[input.action.id] ?? input.copy.actionNotes.default,
+    input.copy.scopes[input.scope] ?? input.copy.scopes[DEFAULT_SCOPE],
   ].join('\n')
 }

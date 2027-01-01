@@ -137,10 +137,20 @@ var zh = {
   "prompt.quoteEnd": "\u9009\u4E2D\u539F\u6587\u7ED3\u675F>>>",
   "prompt.descriptionLabel": "\u8865\u5145\u63CF\u8FF0",
   "prompt.emptyDescription": "\uFF08\u65E0\u8865\u5145\u63CF\u8FF0\uFF0C\u6309\u8BE5\u52A8\u4F5C\u7684\u901A\u5E38\u542B\u4E49\u5904\u7406\uFF09",
-  "prompt.constraint.modify": "\u8981\u6C42\uFF1A\u53EA\u6539\u52A8\u8BE5\u5904\u53CA\u4FDD\u6301\u4E0A\u4E0B\u6587\u901A\u987A\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF0C\u4E0D\u6539\u6587\u4EF6\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
-  "prompt.constraint.insert": "\u8981\u6C42\uFF1A\u5728\u6240\u9009\u4F4D\u7F6E\u8865\u5199\u65B0\u5185\u5BB9\uFF0C\u8BED\u6C14\u3001\u79F0\u8C13\u4E0E\u4FE1\u606F\u5BC6\u5EA6\u4E0E\u4E0A\u4E0B\u6587\u4E00\u81F4\uFF1B\u4E0D\u6539\u5199\u5176\u5B83\u6BB5\u843D\uFF0C\u4E5F\u4E0D\u5220\u53BB\u65E2\u6709\u5185\u5BB9\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u8865\u4E86\u4EC0\u4E48\u3001\u8865\u5728\u54EA\u91CC\u3002",
-  "prompt.constraint.default": "\u8981\u6C42\uFF1A\u53EA\u5904\u7406\u6240\u9009\u7247\u6BB5\u53CA\u8854\u63A5\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF0C\u4E0D\u6539\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002",
-  "prompt.constraint.delete": "\u8981\u6C42\uFF1A\u5220\u9664\u8BE5\u6BB5\uFF1B\u5982\u9700\u4E0A\u4E0B\u6587\u8854\u63A5\u53EF\u5408\u5E76\u76F8\u90BB\u53E5\u5B50\uFF0C\u9664\u6B64\u4E4B\u5916\u4E0D\u6539\u5176\u4F59\u90E8\u5206\uFF1B\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u660E\u6539\u52A8\u3002"
+  "action.note.modify": "\u8BF7\u6309\u4E0A\u9762\u7684\u63CF\u8FF0\u6539\u5199\u8FD9\u6BB5\u6587\u5B57\uFF0C\u4FDD\u6301\u53D9\u4E8B\u58F0\u97F3\u4E0E\u4E0A\u4E0B\u6587\u8854\u63A5\u4E00\u81F4\u3002",
+  "action.note.insert": "\u8865\u5199\u7684\u5185\u5BB9\u8981\u4E0E\u4E0A\u4E0B\u6587\u7684\u8BED\u6C14\u3001\u79F0\u8C13\u4E0E\u4FE1\u606F\u5BC6\u5EA6\u4E00\u81F4\uFF1B\u4E0D\u8981\u6539\u5199\u6216\u5220\u9664\u65E2\u6709\u5185\u5BB9\u3002",
+  "action.note.delete": "\u5220\u9664\u8BE5\u6BB5\uFF1B\u5982\u4E3A\u8854\u63A5\u9700\u8981\uFF0C\u53EF\u5408\u5E76\u76F8\u90BB\u53E5\u5B50\u3002",
+  "action.note.default": "\u8BF7\u6309\u4E0A\u9762\u7684\u63CF\u8FF0\u5904\u7406\u9009\u4E2D\u7684\u7247\u6BB5\u3002",
+  "scope.label": "\u6539\u52A8\u8303\u56F4",
+  "scope.hint": "\u9650\u5B9A agent \u80FD\u6539\u5230\u591A\u8FDC\uFF1B\u9ED8\u8BA4\u300C\u5F53\u524D\u6BB5\u843D\u300D\uFF0C\u9009\u8FC7\u4E00\u6B21\u4F1A\u8BB0\u4F4F\u3002",
+  "scope.paragraph": "\u5F53\u524D\u6BB5\u843D",
+  "scope.document": "\u5F53\u524D\u6587\u6863",
+  "scope.directory": "\u5F53\u524D\u76EE\u5F55",
+  "scope.workspace": "\u5F53\u524D\u5DE5\u4F5C\u533A",
+  "scope.line.paragraph": "\u8303\u56F4\uFF1A\u53EA\u6539\u9009\u4E2D\u7684\u8FD9\u4E00\u6BB5\uFF0C\u4EE5\u53CA\u4E3A\u4FDD\u6301\u4E0A\u4E0B\u6587\u901A\u987A\u6240\u9700\u7684\u6700\u5C0F\u8303\u56F4\uFF1B\u4E0D\u52A8\u5176\u4F59\u6BB5\u843D\u3002",
+  "scope.line.document": "\u8303\u56F4\uFF1A\u53EF\u4EE5\u5728\u5F53\u524D\u6587\u6863\u5185\u81EA\u7531\u8C03\u6574\uFF08\u542B\u524D\u540E\u6BB5\u843D\u3001\u5C0F\u6807\u9898\u4E0E\u7ED3\u6784\uFF09\uFF0C\u4F46\u4E0D\u8981\u6539\u5176\u5B83\u6587\u4EF6\uFF1B\u5B8C\u6210\u540E\u8BF4\u660E\u52A8\u4E86\u6587\u6863\u7684\u54EA\u4E9B\u90E8\u5206\u3002",
+  "scope.line.directory": "\u8303\u56F4\uFF1A\u53EF\u4EE5\u5728\u5F53\u524D\u6587\u6863\u4E0E\u540C\u4E00\u76EE\u5F55\u4E0B\u7684\u7A3F\u4EF6\u4E4B\u95F4\u8C03\u6574\uFF08\u8BE5\u76EE\u5F55\u5185\u7684\u79FB\u52A8\u3001\u5408\u5E76\u3001\u91CD\u547D\u540D\u90FD\u53EF\u4EE5\uFF09\uFF0C\u4E0D\u8981\u52A8\u8BE5\u76EE\u5F55\u4E4B\u5916\u7684\u6587\u4EF6\uFF1B\u5B8C\u6210\u540E\u5217\u51FA\u5B9E\u9645\u6539\u52A8\u7684\u6587\u4EF6\u3002",
+  "scope.line.workspace": "\u8303\u56F4\uFF1A\u6574\u4E2A\u5DE5\u4F5C\u533A\u90FD\u5728\u8303\u56F4\u5185\uFF0C\u53EF\u4EE5\u65B0\u589E\u3001\u91CD\u547D\u540D\u3001\u5220\u9664\u6587\u4EF6\uFF1B\u52A8\u624B\u524D\u5148\u8BF4\u660E\u4F60\u6253\u7B97\u6539\u54EA\u4E9B\u6587\u4EF6\uFF0C\u5B8C\u6210\u540E\u5217\u51FA\u5B9E\u9645\u6539\u52A8\u3002"
 };
 var en = {
   "tab.title": "Manuscript review",
@@ -232,10 +242,20 @@ var en = {
   "prompt.quoteEnd": "selection end>>>",
   "prompt.descriptionLabel": "Additional description",
   "prompt.emptyDescription": "(no extra description; apply the usual meaning of the action)",
-  "prompt.constraint.modify": "Constraints: change only this spot and the minimal context needed for coherence; leave the rest of the file untouched; summarize the change in one sentence when done.",
-  "prompt.constraint.insert": "Constraints: write new content at the selected spot, matching the surrounding voice, forms of address, and information density; do not rewrite or remove other passages; say in one sentence what you added and where.",
-  "prompt.constraint.default": "Constraints: work only on the selected passage and the minimal context needed for coherence; leave the rest untouched; summarize the change in one sentence when done.",
-  "prompt.constraint.delete": "Constraints: delete this passage, merging adjacent sentences only if needed for flow; leave the rest untouched; summarize the change in one sentence when done."
+  "action.note.modify": "Revise this passage as described above, keeping the narrative voice and the links to what surrounds it.",
+  "action.note.insert": "Match the surrounding voice, forms of address, and information density; do not rewrite or remove existing content.",
+  "action.note.delete": "Remove this passage, merging adjacent sentences only if needed for flow.",
+  "action.note.default": "Handle the selected passage as described above.",
+  "scope.label": "Edit scope",
+  "scope.hint": "How far the agent may reach; defaults to the current paragraph, and the last choice is remembered.",
+  "scope.paragraph": "This paragraph",
+  "scope.document": "This document",
+  "scope.directory": "This directory",
+  "scope.workspace": "Whole workspace",
+  "scope.line.paragraph": "Scope: change only the selected passage plus the minimal context needed for coherence; leave the other paragraphs alone.",
+  "scope.line.document": "Scope: you may rework this document freely (neighbouring paragraphs, subheadings, structure), but do not touch other files; say which parts of the document you changed.",
+  "scope.line.directory": "Scope: you may move content between this document and the manuscripts in the same directory, including moving, merging or renaming files inside that directory; do not touch anything outside it, and list the files you changed.",
+  "scope.line.workspace": "Scope: the whole workspace is in play \u2014 you may add, rename or delete files. State which files you intend to change before starting, then list what actually changed."
 };
 
 // package/src/client/panel.tsx
@@ -2314,6 +2334,8 @@ var REVIEW_ACTIONS = [
   { id: "insert", labelKey: "action.insert" },
   { id: "delete", labelKey: "action.delete" }
 ];
+var EDIT_SCOPES = ["paragraph", "document", "directory", "workspace"];
+var DEFAULT_SCOPE = "paragraph";
 function buildReviewMessage(input) {
   const where = input.startLine !== void 0 ? `${input.copy.file}\uFF1A${input.path}\uFF08${input.copy.lines} ${input.startLine}${input.endLine !== void 0 && input.endLine !== input.startLine ? `\u2013${input.endLine}` : ""}\uFF09` : `${input.copy.file}\uFF1A${input.path}`;
   const description = input.description.trim().length > 0 ? input.description.trim() : input.copy.emptyDescription;
@@ -2328,7 +2350,8 @@ function buildReviewMessage(input) {
     "",
     `${input.copy.descriptionLabel}\uFF1A${description}`,
     "",
-    input.copy.constraints[input.action.id] ?? input.copy.constraints.default
+    input.copy.actionNotes[input.action.id] ?? input.copy.actionNotes.default,
+    input.copy.scopes[input.scope] ?? input.copy.scopes[DEFAULT_SCOPE]
   ].join("\n");
 }
 
@@ -2428,12 +2451,13 @@ function saveFilters(filters) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.7" : "dev";
+var PLUGIN_VERSION = true ? "0.8.8" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
 var MODE_KEY = "just-edit-review:mode";
 var ACTIONS_KEY = "just-edit-review:actions";
+var SCOPE_KEY = "just-edit-review:scope";
 function readStoredMode() {
   try {
     return localStorage.getItem(MODE_KEY) === "steer" ? "steer" : "queue";
@@ -2444,6 +2468,20 @@ function readStoredMode() {
 function storeMode(mode) {
   try {
     localStorage.setItem(MODE_KEY, mode);
+  } catch {
+  }
+}
+function readStoredScope() {
+  try {
+    const raw = localStorage.getItem(SCOPE_KEY);
+    return EDIT_SCOPES.includes(raw) ? raw : DEFAULT_SCOPE;
+  } catch {
+    return DEFAULT_SCOPE;
+  }
+}
+function storeScope(scope) {
+  try {
+    localStorage.setItem(SCOPE_KEY, scope);
   } catch {
   }
 }
@@ -2633,6 +2671,7 @@ function ReviewPanel(props) {
   const [excludeDraft, setExcludeDraft] = (0, import_react2.useState)("");
   const listBoxRef = (0, import_react2.useRef)(null);
   const [sendMode, setSendMode] = (0, import_react2.useState)(readStoredMode);
+  const [scope, setScope] = (0, import_react2.useState)(readStoredScope);
   const [customActions, setCustomActions] = (0, import_react2.useState)(readStoredActions);
   const [showActions, setShowActions] = (0, import_react2.useState)(false);
   const [replace, setReplace] = (0, import_react2.useState)(getReplacePreview);
@@ -2857,7 +2896,7 @@ function ReviewPanel(props) {
   const openDialog = (action) => {
     if (selMenu === void 0) return;
     const { quote, fromSource } = quoteFor(selMenu.bounds);
-    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: "", instruction: action.instruction, sending: false });
+    setDialog({ action, bounds: selMenu.bounds, quote, fromSource, description: "", scope, instruction: action.instruction, sending: false });
     setSelMenu(void 0);
   };
   const send = async () => {
@@ -2872,13 +2911,16 @@ function ReviewPanel(props) {
       quoteEnd: t("prompt.quoteEnd"),
       descriptionLabel: t("prompt.descriptionLabel"),
       emptyDescription: t("prompt.emptyDescription"),
-      constraints: {
-        modify: t("prompt.constraint.modify"),
-        insert: t("prompt.constraint.insert"),
-        delete: t("prompt.constraint.delete"),
+      // How (action nuance) and how far (chosen scope) are separate lines: the
+      // scope used to be welded into the action wording and could not be changed.
+      actionNotes: {
+        modify: t("action.note.modify"),
+        insert: t("action.note.insert"),
+        delete: t("action.note.delete"),
         // Custom actions carry their own instruction, so they land here.
-        default: t("prompt.constraint.default")
-      }
+        default: t("action.note.default")
+      },
+      scopes: Object.fromEntries(EDIT_SCOPES.map((s) => [s, t(`scope.line.${s}`)]))
     };
     const text = buildReviewMessage({
       action: dialog.action,
@@ -2888,6 +2930,7 @@ function ReviewPanel(props) {
       endLine: dialog.bounds.endLine,
       selection: dialog.quote,
       description: dialog.description,
+      scope: dialog.scope,
       copy
     });
     setDialog({ ...dialog, sending: true, error: void 0 });
@@ -3175,7 +3218,22 @@ function ReviewPanel(props) {
   } }, t("mode.queue")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${sendMode === "steer" ? "je-seg-on" : ""}`, disabled: !running, title: running ? t("mode.steerHint") : t("mode.steerIdle"), onClick: () => {
     setSendMode("steer");
     storeMode("steer");
-  } }, t("mode.steer")), sendMode === "steer" && !running && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, t("mode.steerIdle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-actions" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.hint")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2", onClick: () => {
+  } }, t("mode.steer")), sendMode === "steer" && !running && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-note" }, t("mode.steerIdle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint", title: t("scope.hint") }, t("scope.label")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), EDIT_SCOPES.map((s) => /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      key: s,
+      type: "button",
+      className: `je-seg ${dialog.scope === s ? "je-seg-on" : ""}`,
+      title: t(`scope.line.${s}`),
+      "aria-pressed": dialog.scope === s,
+      onClick: () => {
+        setDialog({ ...dialog, scope: s });
+        setScope(s);
+        storeScope(s);
+      }
+    },
+    t(`scope.${s}`)
+  ))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-dialog-actions" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("dialog.hint")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2", onClick: () => {
     setDialog(void 0);
     window.getSelection()?.removeAllRanges();
   } }, t("dialog.cancel")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn2 je-btn2-primary", disabled: dialog.sending, onClick: () => void send() }, dialog.sending ? t("dialog.sending") : t("dialog.send"))))));

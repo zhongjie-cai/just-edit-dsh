@@ -148,7 +148,9 @@ describe('built client bundle activation', () => {
       'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
       'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'dialog.pickedQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
       'prompt.instruction', 'prompt.quoteStart', 'prompt.quoteEnd', 'prompt.descriptionLabel', 'prompt.emptyDescription',
-      'prompt.constraint.modify', 'prompt.constraint.insert', 'prompt.constraint.default', 'prompt.constraint.delete',
+      'action.note.modify', 'action.note.insert', 'action.note.delete', 'action.note.default',
+      'scope.label', 'scope.hint', 'scope.paragraph', 'scope.document', 'scope.directory', 'scope.workspace',
+      'scope.line.paragraph', 'scope.line.document', 'scope.line.directory', 'scope.line.workspace',
     ]
     for (const key of used) {
       expect(r.dictionaries!.zh[key], `zh.${key}`).toBeTruthy()

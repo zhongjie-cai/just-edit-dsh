@@ -131,51 +131,77 @@ describe('review message', () => {
       endLine: 15,
       selection: '他缓缓站起身。',
       description: '让节奏更紧凑',
+      scope: 'paragraph',
       copy: {
         tag: '稿件审阅', file: '文件', lines: '约第',
         instruction: '请对下面选中的原文执行「修改」：',
         quoteStart: '<<<选中原文开始', quoteEnd: '选中原文结束>>>',
         descriptionLabel: '补充描述', emptyDescription: '（无补充描述）',
-        constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
+        actionNotes: { modify: 'N-M', insert: 'N-I', delete: 'N-D', default: 'N-DEF' },
+        scopes: { paragraph: 'S-P', document: 'S-D', directory: 'S-R', workspace: 'S-W' },
       },
     })
     expect(text).toContain('【稿件审阅 · 修改】文件：novel/ch01.md（约第 12–15）')
     expect(text).toContain('他缓缓站起身。')
     expect(text).toContain('补充描述：让节奏更紧凑')
-    expect(text).toContain('C-M')
+    expect(text).toContain('N-M', 'the action says how')
+    expect(text).toContain('S-P', 'the scope says how far')
   })
 
   it('empty description falls back', () => {
     const action = { id: 'delete' as const, labelKey: 'action.delete' }
     const text = buildReviewMessage({
-      action, actionLabel: '删除', path: 'a.md', selection: 'x', description: '  ',
       copy: {
         tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
         descriptionLabel: 'D', emptyDescription: '（空）',
-        constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
+        actionNotes: { modify: 'N-M', insert: 'N-I', delete: 'N-D', default: 'N-DEF' },
+        scopes: { paragraph: 'S-P', document: 'S-D', directory: 'S-R', workspace: 'S-W' },
       },
+      action, actionLabel: '删除', path: 'a.md', selection: 'x', description: '  ', scope: 'paragraph',
     })
     expect(text).toContain('D：（空）')
-    expect(text).toContain('C-D')
+    expect(text).toContain('N-D')
   })
 
   it('the 增加 action asks for new prose; unknown ids take the default constraint', () => {
     const copy = {
       tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
       descriptionLabel: 'D', emptyDescription: '（空）',
-      constraints: { modify: 'C-M', insert: 'C-I', delete: 'C-D', default: 'C-DEF' },
+      actionNotes: { modify: 'N-M', insert: 'N-I', delete: 'N-D', default: 'N-DEF' },
+      scopes: { paragraph: 'S-P', document: 'S-D', directory: 'S-R', workspace: 'S-W' },
     }
     const added = buildReviewMessage({
       action: { id: 'insert', labelKey: 'action.insert' }, actionLabel: '增加',
-      path: 'a.md', selection: 'x', description: '再多给点细节', copy,
+      path: 'a.md', selection: 'x', description: '再多给点细节', copy, scope: 'paragraph',
     })
     expect(added).toContain('【T · 增加】')
-    expect(added).toContain('C-I')
+    expect(added).toContain('N-I')
     const custom = buildReviewMessage({
       action: { id: 'c4b8d9', labelKey: '', label: '扩写' }, actionLabel: '扩写',
-      path: 'a.md', selection: 'x', description: '', copy,
+      path: 'a.md', selection: 'x', description: '', copy, scope: 'paragraph',
     })
-    expect(custom, 'a generated custom id falls back').toContain('C-DEF')
+    expect(custom, 'a generated custom id falls back').toContain('N-DEF')
+  })
+
+  it('the chosen scope replaces the reach limit in the prompt', () => {
+    const copy = {
+      tag: 'T', file: 'F', lines: 'L', instruction: 'I', quoteStart: '<', quoteEnd: '>',
+      descriptionLabel: 'D', emptyDescription: '（空）',
+      actionNotes: { modify: 'N-M', insert: 'N-I', delete: 'N-D', default: 'N-DEF' },
+      scopes: { paragraph: 'S-P', document: 'S-D', directory: 'S-R', workspace: 'S-W' },
+    }
+    const base = {
+      action: { id: 'modify', labelKey: 'action.modify' }, actionLabel: '修改',
+      path: 'a.md', selection: 'x', description: '', copy,
+    }
+    for (const [scope, marker] of [['paragraph', 'S-P'], ['document', 'S-D'], ['directory', 'S-R'], ['workspace', 'S-W']] as const) {
+      const text = buildReviewMessage({ ...base, scope })
+      expect(text, `${scope} carries its own limit`).toContain(marker)
+      const others = [['S-P'], ['S-D'], ['S-R'], ['S-W']].filter(m => m[0] !== marker)
+      for (const other of others) expect(text, `${scope} does not carry ${other}`).not.toContain(other[0])
+    }
+    // An unknown scope still lands on the conservative default.
+    expect(buildReviewMessage({ ...base, scope: 'nonsense' as never })).toContain('S-P')
   })
 })
 

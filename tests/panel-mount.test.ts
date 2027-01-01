@@ -335,7 +335,8 @@ describe('panel mount', () => {
       expect(message).toContain('他缓缓站起身。')
       expect(message).toContain(t('prompt.quoteEnd'))
       expect(message).toContain(`${t('prompt.descriptionLabel')}：让节奏更紧凑`)
-      expect(message).toContain(t('prompt.constraint.modify'))
+      expect(message).toContain(t('action.note.modify'))
+      expect(message, 'the reach limit defaults to the picked paragraph').toContain(t('scope.line.paragraph'))
 
       // Dialog closed after success.
       expect(host.querySelector('.je-dquote')).toBeNull()
@@ -580,7 +581,7 @@ describe('panel mount', () => {
       expect(message).toContain(`【${t('prompt.tag')} · 扩写】`)
       expect(message).toContain('把下面选中的段落扩展到约三倍长度，保持叙事声音一致：')
       expect(message, 'custom instruction replaces the generic one').not.toContain(t('prompt.instruction').replace('{action}', '扩写'))
-      expect(message, 'custom actions fall back to the default constraint').toContain(t('prompt.constraint.default'))
+      expect(message, 'custom actions fall back to the default note').toContain(t('action.note.default'))
 
       await cleanup()
     } finally {
@@ -1010,6 +1011,44 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('the dialog asks how far the agent may reach, and remembers the answer', async () => {
+    const restore = patchRects()
+    try {
+      const { host, t, prompts, flush, cleanup, click } = await mountPanel()
+      await openDoc(host, t, flush, click)
+      await selectAndOpenDialog(host, t, click)
+
+      const labels = [t('scope.paragraph'), t('scope.document'), t('scope.directory'), t('scope.workspace')]
+      // Queried fresh: the dialog re-renders, so node identity does not survive.
+      const segs = (): HTMLButtonElement[] => Array.from(host.querySelectorAll('.je-dialog .je-seg'))
+        .filter(b => labels.includes(b.textContent ?? '')) as HTMLButtonElement[]
+      const on = (label: string): boolean => (segs().find(b => b.textContent === label)?.className ?? '').includes('je-seg-on')
+      expect(segs().map(b => b.textContent), 'four scope choices').toEqual(labels)
+      expect(on(t('scope.paragraph')), 'the paragraph is the default').toBe(true)
+      expect(on(t('scope.document')), 'other scopes start off').toBe(false)
+      // Each button carries its own limit sentence as a tooltip, so the wording is
+      // reviewable before sending.
+      expect(segs()[3].getAttribute('title')).toBe(t('scope.line.workspace'))
+      await click(segs()[1])
+      expect(on(t('scope.document')), 'the pick is reflected in the dialog').toBe(true)
+
+      const send = Array.from(host.querySelectorAll('button')).find(b => b.textContent === t('dialog.send'))!
+      await click(send)
+      await flush(3)
+      expect(prompts).toHaveLength(1)
+      expect(prompts[0]).toContain(t('scope.line.document'))
+      expect(prompts[0], 'the paragraph limit is replaced, not appended to').not.toContain(t('scope.line.paragraph'))
+      expect(localStorage.getItem('just-edit-review:scope'), 'the choice is a preference').toBe('document')
+
+      // A later request in the same panel starts from the chosen scope.
+      await selectAndOpenDialog(host, t, click)
+      expect(on(t('scope.document')), 'the scope carries over').toBe(true)
+      await cleanup()
+    } finally {
+      restore()
+    }
+  })
+
   it('reports the loaded build in the panel settings view', async () => {
     const { PLUGIN_VERSION } = await import('../package/src/client/version.ts')
     const { host, t, cleanup, click } = await mountPanel()
@@ -1142,11 +1181,12 @@ describe('panel mount', () => {
     const copy = {
       tag: t('prompt.tag'), file: t('prompt.file'), lines: t('prompt.lines'),
       instruction: 'instr', quoteStart: '«', quoteEnd: '»',
-      descriptionLabel: 'desc', emptyDescription: '', constraints: { default: 'c' },
+      descriptionLabel: 'desc', emptyDescription: '', actionNotes: { default: 'c' }, scopes: { paragraph: 's' },
     }
+    const scopeOf = { scope: 'paragraph' as const }
     const text = buildReviewMessage({
       action: { id: 'modify', labelKey: 'action.modify', label: '修改' }, actionLabel: '修改',
-      path: 'README.md', startLine: 1, endLine: 53, selection: 'the body', description: 'note', copy,
+      path: 'README.md', startLine: 1, endLine: 53, selection: 'the body', description: 'note', copy, ...scopeOf,
     })
     const headerEnd = text.indexOf('\n')
 
@@ -1163,7 +1203,7 @@ describe('panel mount', () => {
     // A header with no line range still yields the file (jump to the top).
     const noRange = buildReviewMessage({
       action: { id: 'delete', labelKey: 'action.delete', label: '删除' }, actionLabel: '删除',
-      path: 'novel/ch01.md', selection: 'x', description: '', copy,
+      path: 'novel/ch01.md', selection: 'x', description: '', copy, ...scopeOf,
     })
     expect(rule!.match(noRange, 0).data).toEqual({ file: 'novel/ch01.md', line: undefined, end: undefined })
     await cleanup()
