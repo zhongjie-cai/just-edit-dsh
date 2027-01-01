@@ -78,6 +78,9 @@ const FINAL_CODES = new Set(['session/not-found', 'session/closed', 'gateway/can
  * @param options.timeoutMs - reply deadline per attempt (default 8000).
  * @param options.attempts - how many attempts to make (default 3).
  * @param options.pollMs - how often `landed` is re-checked while waiting (default 250).
+ * @param options.backoffMs - pause before each next attempt (default 400, then 1500):
+ *                            a failed fetch usually means the socket itself is dead,
+ *                            and an immediate retry can hit the same stale one.
  * @returns the settlement: accepted, landed-without-reply, or an error message.
  */
 export async function submitWithRecovery(options: {
@@ -86,12 +89,21 @@ export async function submitWithRecovery(options: {
   timeoutMs?: number
   attempts?: number
   pollMs?: number
+  backoffMs?: number[]
 }): Promise<SubmitOutcome> {
   const timeoutMs = options.timeoutMs ?? 8000
   const attempts = Math.max(1, options.attempts ?? 3)
   const pollMs = Math.max(25, options.pollMs ?? 250)
+  const backoff = options.backoffMs ?? [400, 1500]
   let lastError = ''
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1) {
+      const pause = backoff[Math.min(attempt - 2, backoff.length - 1)]
+      if (pause > 0) await new Promise(resolve => setTimeout(resolve, pause))
+      // The pause itself may be long enough for the Session to show the first
+      // attempt's insertion — then this send is already over.
+      if (options.landed()) return { kind: 'landed' }
+    }
     const reply = await attemptWithin(options.send(), timeoutMs, options.landed, pollMs)
     if (reply === LANDED) return { kind: 'landed' }
     if (reply === NO_REPLY) {

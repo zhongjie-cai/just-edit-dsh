@@ -9,6 +9,7 @@ import { selbarPlacement } from '../package/src/client/selection.ts'
 import { sourceSliceForSelection } from '../package/src/client/markdown/quote.ts'
 import { EMPTY_FILTERS, filterManuscripts, matcher, matchesKind } from '../package/src/client/list-filters.ts'
 import { submitWithRecovery } from '../package/src/client/submit.ts'
+import { createStore } from '../package/src/client/store.ts'
 import type { FilesRemote } from '../package/src/client/fs.ts'
 import { changedLineRanges } from '../package/src/client/markdown/diff.ts'
 
@@ -548,6 +549,112 @@ describe('wire call deadline', () => {
 })
 
 describe('sending with a lost reply', () => {
+  it('waits between attempts, because a dead socket needs a moment to be replaced', async () => {
+    const stamps: number[] = []
+    const started = Date.now()
+    const outcome = await submitWithRecovery({
+      send: () => { stamps.push(Date.now() - started); return Promise.resolve({ ok: false, error: { code: 'gateway/internal', message: 'Failed to fetch' } }) },
+      landed: () => false,
+      timeoutMs: 50,
+      pollMs: 25,
+      attempts: 3,
+      backoffMs: [120, 240],
+    })
+    expect(outcome.kind).toBe('error')
+    expect(stamps.length).toBe(3)
+    expect(stamps[1] - stamps[0], 'first pause').toBeGreaterThanOrEqual(100)
+    expect(stamps[2] - stamps[1], 'second pause').toBeGreaterThanOrEqual(200)
+  })
+})
+
+describe('background refresh safety', () => {
+  /** A workspaceFiles fake whose reads can be made to fail or come back empty. */
+  function makeRefreshRemote() {
+    const waiting: ((value: IteratorResult<unknown>) => void)[] = []
+    let mode: 'ok' | 'fail' | 'empty' = 'ok'
+    let version = 0
+    let text = '# 标题\n\n第一段正文。\n\n第二段正文。\n'
+    const remote = {
+      async list(_s: unknown, location: { path: string }) {
+        if (location.path === '' || location.path === '.' || location.path === '/w') {
+          return { ok: true, value: { path: '', entries: [{ name: 'ch01.md', type: 'file' as const, size: 40 }], truncated: false } }
+        }
+        return { ok: true, value: { path: '', entries: [], truncated: false } }
+      },
+      async read(_s: unknown, location: { path: string }, options: { offset: number }) {
+        if (mode === 'fail') return { ok: false, error: { code: 'gateway/internal', message: 'Failed to fetch' } }
+        const body = mode === 'empty' ? '' : text
+        return { ok: true, value: { absolutePath: '/w/ch01.md', version: `v${++version}`, offset: options.offset, text: body, lines: body.split('\n').length, eof: true } }
+      },
+      async stat() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      async readBytes() { return { ok: false, error: { code: 'x', message: 'x' } } },
+      changes(_s: unknown, _l: unknown, signal?: AbortSignal) {
+        return {
+          [Symbol.asyncIterator]() {
+            return {
+              next: () => new Promise<{ done: boolean; value?: unknown }>(resolve => {
+                waiting.push(resolve)
+                signal?.addEventListener('abort', () => resolve({ done: true }))
+              }),
+            }
+          },
+        }
+      },
+      emit() { for (const resolve of waiting.splice(0)) resolve({ done: false, value: { kind: 'change', change: { absolutePath: '/w/ch01.md', version: 'x' } } }) },
+      set(next: 'ok' | 'fail' | 'empty', newText?: string) { mode = next; if (newText !== undefined) text = newText },
+    }
+    return remote
+  }
+  const wait = async (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+
+  it('keeps the document when a watch-driven reload fails, and says so', async () => {
+    const remote = makeRefreshRemote()
+    const store = createStore({ remote: remote as never, sessionId: 's', t: key => key })
+    store.open('ch01.md')
+    await wait(50)
+    let snap = store.getSnapshot()
+    expect(snap.docStatus, 'opened').toBe('ready')
+    expect(snap.blocks.length, 'rendered').toBeGreaterThan(0)
+
+    remote.set('fail')
+    remote.emit()
+    await wait(600)
+    snap = store.getSnapshot()
+    expect(snap.docStatus, 'a failed refresh does not blank the page').toBe('ready')
+    expect(snap.blocks.length, 'the text on screen survives').toBeGreaterThan(0)
+    expect(snap.docRefreshError, 'and the panel says what happened').toBe('doc.refreshFailed')
+
+    // Recovery keeps the reader's place: the ⟳ path passes the remembered offset.
+    store.saveScroll(320)
+    remote.set('ok', '# 标题\n\n改过的第一段。\n')
+    store.reload()
+    await wait(60)
+    snap = store.getSnapshot()
+    expect(snap.docStatus).toBe('ready')
+    expect(snap.docRefreshError, 'the note clears on success').toBeUndefined()
+    expect(snap.restoreScroll, 'the reading position is restored').toBe(320)
+    store.dispose()
+  })
+
+  it('refuses to paint a mid-write empty read over good content', async () => {
+    const remote = makeRefreshRemote()
+    const store = createStore({ remote: remote as never, sessionId: 's', t: key => key })
+    store.open('ch01.md')
+    await wait(50)
+    const before = store.getSnapshot().blocks.length
+
+    remote.set('empty')
+    remote.emit()
+    await wait(600)
+    const snap = store.getSnapshot()
+    expect(snap.blocks.length, 'the previous render stands').toBe(before)
+    expect(snap.docStatus).toBe('ready')
+    expect(snap.docRefreshError).toBe('doc.refreshEmpty')
+    store.dispose()
+  })
+})
+
+describe('sending with a lost reply — settlement paths', () => {
   const never = () => new Promise<never>(() => { /* no reply */ })
   it('a real reply wins', async () => {
     const outcome = await submitWithRecovery({
@@ -596,4 +703,3 @@ describe('sending with a lost reply', () => {
     if (outcome.kind === 'error') expect(outcome.message).toBe('no such session')
   })
 })
-

@@ -90,6 +90,8 @@ var zh = {
   "doc.loading": "\u6B63\u5728\u8BFB\u53D6\u2026",
   "doc.missing": "\u7A3F\u4EF6\u5DF2\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u88AB\u5220\u9664\u6216\u79FB\u52A8\uFF09\u3002",
   "doc.truncated": "\u6587\u4EF6\u8FC7\u5927\uFF0C\u5185\u5BB9\u672A\u5B8C\u6574\u52A0\u8F7D\u3002",
+  "doc.refreshFailed": "\u81EA\u52A8\u5237\u65B0\u5931\u8D25\uFF08\u8FDE\u63A5\u53EF\u80FD\u65AD\u4E86\uFF09\uFF0C\u5DF2\u4FDD\u7559\u5F53\u524D\u5185\u5BB9\u3002",
+  "doc.refreshEmpty": "\u8BFB\u5230\u7A7A\u5185\u5BB9\uFF08\u6587\u4EF6\u53EF\u80FD\u6B63\u5728\u88AB\u5199\u5165\uFF09\uFF0C\u5DF2\u4FDD\u7559\u5F53\u524D\u5185\u5BB9\u3002",
   "doc.reload": "\u91CD\u65B0\u8BFB\u53D6",
   "doc.retryLoad": "\u91CD\u8BD5\u8F7D\u5165",
   "doc.lines": "\u884C",
@@ -113,6 +115,7 @@ var zh = {
   "dialog.failed": "\u53D1\u9001\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
   "dialog.lostReply": "\u6CA1\u6536\u5230\u56DE\u6267\uFF0C\u4F46\u4F1A\u8BDD\u5DF2\u63A5\u624B\u8FD9\u6761\u8BF7\u6C42\uFF08\u6CA1\u6709\u91CD\u590D\u53D1\u9001\uFF09\u3002",
   "dialog.noReply": "Host \u6CA1\u6709\u56DE\u5E94\u3002\u8BF7\u5148\u786E\u8BA4\u4F1A\u8BDD\u91CC\u662F\u5426\u5DF2\u51FA\u73B0\u8FD9\u6761\u8BF7\u6C42\uFF0C\u518D\u51B3\u5B9A\u662F\u5426\u91CD\u53D1\u3002",
+  "dialog.networkLost": "\u5916\u7F51\u8FDE\u63A5\u4E2D\u65AD\uFF1A\u8FD9\u6761\u8BF7\u6C42\u53EF\u80FD\u5DF2\u9001\u8FBE\uFF0C\u4E5F\u53EF\u80FD\u6CA1\u6709\u3002\u6587\u672C\u5DF2\u4FDD\u7559\u2014\u2014\u786E\u8BA4\u540E\u518D\u70B9\u300C\u53D1\u9001\u300D\u91CD\u8BD5\uFF08Host \u6309\u8BF7\u6C42\u8EAB\u4EFD\u53BB\u91CD\uFF0C\u4E0D\u4F1A\u91CD\u590D\u5165\u961F\uFF09\u3002",
   "dialog.unavailable": "\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528\uFF08\u53EF\u80FD\u5C1A\u672A\u6253\u5F00\u6216\u5DF2\u5173\u95ED\uFF09\u3002",
   "dialog.escWarn": "\u518D\u6309\u4E00\u6B21 Esc \u5C06\u5173\u95ED\u5E76\u4E22\u5F03\u8349\u7A3F\u3002",
   "dialog.sourceQuote": "\u5F15\u7528\u4E3A Markdown \u6E90\u7801",
@@ -199,6 +202,8 @@ var en = {
   "doc.loading": "Loading\u2026",
   "doc.missing": "The manuscript no longer exists (deleted or moved).",
   "doc.truncated": "File too large: content not fully loaded.",
+  "doc.refreshFailed": "Auto-refresh failed (the link probably dropped); the current content is kept.",
+  "doc.refreshEmpty": "The read came back empty (the file may be mid-write); the current content is kept.",
   "doc.reload": "Reload",
   "doc.retryLoad": "Retry load",
   "doc.lines": "lines",
@@ -222,6 +227,7 @@ var en = {
   "dialog.failed": "Failed to send, please retry.",
   "dialog.lostReply": "No reply arrived, but the Session took this request (it was not sent twice).",
   "dialog.noReply": "The Host did not answer. Check whether this request already appears in the conversation before resending.",
+  "dialog.networkLost": "The remote link dropped: this request may or may not have arrived. Your text is kept \u2014 check, then press Send again (the Host dedupes by request identity, so it is not queued twice).",
   "dialog.unavailable": "The current session is unavailable (not open or closed).",
   "dialog.escWarn": "Press Esc again to close; the draft will be lost.",
   "dialog.sourceQuote": "quoted from Markdown source",
@@ -2136,11 +2142,19 @@ function createStore(deps) {
       const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : void 0, ws(), openedHost);
       if (run !== docRun || disposed) return;
       if (!result.ok) {
+        if (silent && state.doc !== void 0 && state.blocks.length > 0) {
+          publish({ docRefreshError: deps.t("doc.refreshFailed") });
+          return;
+        }
         if (result.error.code === "workspace-file/not-found") publish({ docStatus: "missing", docError: deps.t("doc.missing") });
         else publish({ docStatus: "none", docError: result.error.message });
         return;
       }
       if (silent && result.value.version === state.doc?.version) return;
+      if (silent && result.value.text.trim().length === 0 && previousText.trim().length > 0) {
+        publish({ docRefreshError: deps.t("doc.refreshEmpty") });
+        return;
+      }
       const parsed = /\.txt$/i.test(path) ? { blocks: plainTextBlocks(result.value.text), frontmatter: void 0 } : parseDocument(result.value.text);
       if (silent) {
         const changed = changedLineRanges(previousText.split("\n"), result.value.text.split("\n"));
@@ -2152,6 +2166,7 @@ function createStore(deps) {
           blocks: parsed.blocks,
           frontmatter: parsed.frontmatter,
           docError: void 0,
+          docRefreshError: void 0,
           refreshedAt: Date.now(),
           changedRanges: changed.length > 0 && changed.length < 60 ? changed : []
         });
@@ -2168,6 +2183,7 @@ function createStore(deps) {
           blocks: parsed.blocks,
           frontmatter: parsed.frontmatter,
           docError: void 0,
+          docRefreshError: void 0,
           changedRanges: [],
           restoreScroll: restoreTop
         });
@@ -2251,6 +2267,9 @@ function createStore(deps) {
     retry: () => {
       void runList();
       if (state.current !== void 0) void openDoc(state.current, false);
+    },
+    reload: () => {
+      if (state.current !== void 0) void openDoc(state.current, false, lastScroll);
     },
     saveScroll,
     refreshWatchers: () => {
@@ -2507,8 +2526,14 @@ async function submitWithRecovery(options) {
   const timeoutMs = options.timeoutMs ?? 8e3;
   const attempts = Math.max(1, options.attempts ?? 3);
   const pollMs = Math.max(25, options.pollMs ?? 250);
+  const backoff = options.backoffMs ?? [400, 1500];
   let lastError = "";
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1) {
+      const pause = backoff[Math.min(attempt - 2, backoff.length - 1)];
+      if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+      if (options.landed()) return { kind: "landed" };
+    }
     const reply = await attemptWithin(options.send(), timeoutMs, options.landed, pollMs);
     if (reply === LANDED) return { kind: "landed" };
     if (reply === NO_REPLY) {
@@ -2582,7 +2607,7 @@ function saveFilters(filters) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.9" : "dev";
+var PLUGIN_VERSION = true ? "0.8.10" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -3095,7 +3120,10 @@ function ReviewPanel(props) {
         landed: () => liveSession.current.queuedBlob.includes(marker) || liveSession.current.running && !wasRunning
       });
       if (outcome.kind === "error") {
-        setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: outcome.message || t("dialog.noReply") });
+        const transport = /failed to fetch|networkerror|ERR_NETWORK|load failed/i.test(outcome.message);
+        const shown = outcome.message ? transport ? `${t("dialog.networkLost")}
+(${outcome.message})` : outcome.message : t("dialog.noReply");
+        setDialog((d) => d === void 0 ? d : { ...d, sending: false, error: shown });
         return;
       }
       setDialog(void 0);
@@ -3202,7 +3230,7 @@ function ReviewPanel(props) {
     setShowList(false);
   }, title: t("settings.title") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     recordAnchor();
-    store.open(st.current);
+    store.reload();
   }, title: t("doc.reload") }, "\u27F3")), notice !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg je-notice", role: "status" }, notice), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("settings.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("settings.title")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.watch")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(true) }, t("settings.on")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(false) }, t("settings.off"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.watchHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("action.editTitle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(
     "input",
     {
@@ -3344,7 +3372,10 @@ function ReviewPanel(props) {
     },
     /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-path" }, f.path),
     f.size !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-file-size" }, formatBytes(f.size))
-  ))))), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-crumb", title: st.current }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-path" }, st.current), st.doc !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-meta" }, st.doc.lines, " ", t("doc.lines"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-body", ref: bodyRef, onMouseUp }, st.docStatus === "none" && st.current === void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.notSelected"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.loading")), st.docStatus === "missing" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.missing"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("doc.retryLoad")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, st.docError), st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("article", { className: "je-doc" }, st.frontmatter !== void 0 && st.frontmatter.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("details", { className: "je-fm" }, /* @__PURE__ */ import_react2.default.createElement("summary", null, t("doc.frontmatter")), /* @__PURE__ */ import_react2.default.createElement("pre", null, st.frontmatter)), docEl, st.doc?.truncated === true && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("doc.truncated")))), st.refreshedAt !== void 0 && now - st.refreshedAt < toastTtl && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-toast", role: "status" }, t("status.updated"), st.changedRanges.length > 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: jumpToFirstChange }, t("status.viewChanges"))), selMenu !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-selbar", ref: selbarRef, style: { left: selMenu.x, top: selMenu.y }, role: "toolbar" }, [...REVIEW_ACTIONS, ...customActions.filter((a) => a.label.trim() !== "" && a.instruction.trim() !== "").map((a) => ({ id: a.id, labelKey: "", label: a.label, instruction: a.instruction }))].map((a) => /* @__PURE__ */ import_react2.default.createElement("button", { key: a.id, type: "button", className: "je-selbtn", onMouseDown: (e) => e.preventDefault(), onClick: () => openDialog(a) }, a.label ?? t(a.labelKey)))), dialog !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-backdrop", onMouseDown: (e) => {
+  ))))), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-crumb", title: st.current }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-path" }, st.current), st.doc !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-crumb-meta" }, st.doc.lines, " ", t("doc.lines"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-body", ref: bodyRef, onMouseUp }, st.docStatus === "none" && st.current === void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.notSelected"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docStatus === "loading" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.loading")), st.docStatus === "missing" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg" }, t("doc.missing"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => store.retry() }, t("doc.retryLoad")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowList(true) }, t("list.title"))), st.docError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, st.docError), st.docRefreshError !== void 0 && st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg je-notice", role: "status" }, st.docRefreshError, /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+    recordAnchor();
+    store.reload();
+  } }, t("doc.reload"))), st.docStatus === "ready" && /* @__PURE__ */ import_react2.default.createElement("article", { className: "je-doc" }, st.frontmatter !== void 0 && st.frontmatter.trim() !== "" && /* @__PURE__ */ import_react2.default.createElement("details", { className: "je-fm" }, /* @__PURE__ */ import_react2.default.createElement("summary", null, t("doc.frontmatter")), /* @__PURE__ */ import_react2.default.createElement("pre", null, st.frontmatter)), docEl, st.doc?.truncated === true && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("doc.truncated")))), st.refreshedAt !== void 0 && now - st.refreshedAt < toastTtl && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-toast", role: "status" }, t("status.updated"), st.changedRanges.length > 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: jumpToFirstChange }, t("status.viewChanges"))), selMenu !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-selbar", ref: selbarRef, style: { left: selMenu.x, top: selMenu.y }, role: "toolbar" }, [...REVIEW_ACTIONS, ...customActions.filter((a) => a.label.trim() !== "" && a.instruction.trim() !== "").map((a) => ({ id: a.id, labelKey: "", label: a.label, instruction: a.instruction }))].map((a) => /* @__PURE__ */ import_react2.default.createElement("button", { key: a.id, type: "button", className: "je-selbtn", onMouseDown: (e) => e.preventDefault(), onClick: () => openDialog(a) }, a.label ?? t(a.labelKey)))), dialog !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-backdrop", onMouseDown: (e) => {
     if (e.target === e.currentTarget) {
       setDialog(void 0);
       window.getSelection()?.removeAllRanges();

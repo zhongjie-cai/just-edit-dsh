@@ -148,6 +148,7 @@ describe('built client bundle activation', () => {
       'dialog.descriptionPlaceholder', 'dialog.send', 'dialog.sending', 'dialog.cancel', 'dialog.hint', 'dialog.failed',
       'dialog.unavailable', 'dialog.escWarn', 'dialog.sourceQuote', 'dialog.pickedQuote', 'prompt.tag', 'prompt.file', 'prompt.lines',
       'dialog.lostReply', 'dialog.noReply', 'settings.watch', 'settings.watchHint',
+      'doc.refreshFailed', 'doc.refreshEmpty', 'dialog.networkLost',
       'prompt.instruction', 'prompt.quoteStart', 'prompt.quoteEnd', 'prompt.descriptionLabel', 'prompt.emptyDescription',
       'action.note.modify', 'action.note.insert', 'action.note.delete', 'action.note.default',
       'scope.label', 'scope.hint', 'scope.paragraph', 'scope.document', 'scope.directory', 'scope.workspace',

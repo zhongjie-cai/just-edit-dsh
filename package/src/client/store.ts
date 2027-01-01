@@ -45,6 +45,11 @@ export interface PanelState {
   watching: boolean
   /** Line ranges changed by the most recent refresh (for flashing). */
   changedRanges: { start: number; end: number }[]
+  /**
+   * A background refresh that produced nothing good enough to show. The rendered
+   * document is kept; this is the note that says so.
+   */
+  docRefreshError?: string
   /** Scroll offset to apply once after a restored open (consumed by the view). */
   restoreScroll?: number
 }
@@ -74,6 +79,8 @@ export interface StoreHandle {
   open: (path: string, options?: { hostId?: string }) => void
   retry: () => void
   saveScroll: (top: number) => void
+  /** Re-open the current document, keeping the reading position. */
+  reload: () => void
   /** Re-arm or drop the `changes` streams after the watching setting changes. */
   refreshWatchers: () => void
   dispose: () => void
@@ -259,12 +266,25 @@ export function createStore(deps: StoreDeps): StoreHandle {
       const result = await readDocument(deps.remote, deps.sessionId, path, docAbort.signal, silent ? state.doc?.version : undefined, ws(), openedHost)
       if (run !== docRun || disposed) return
       if (!result.ok) {
+        // A background refresh must never blank a document that is on screen: one
+        // lost read (a flaky tunnel, or a writer that briefly empties the file)
+        // would otherwise wipe good content and the reader's place in it.
+        if (silent && state.doc !== undefined && state.blocks.length > 0) {
+          publish({ docRefreshError: deps.t('doc.refreshFailed') })
+          return
+        }
         if (result.error.code === 'workspace-file/not-found') publish({ docStatus: 'missing', docError: deps.t('doc.missing') })
         else publish({ docStatus: 'none', docError: result.error.message })
         return
       }
       // A watch nudge whose version matches what we hold: nothing to redo.
       if (silent && result.value.version === state.doc?.version) return
+      // Empty while we hold text: most likely read mid-write. Keep the render and
+      // say so — a blank page reads as "the plugin broke", not as "the file is empty".
+      if (silent && result.value.text.trim().length === 0 && previousText.trim().length > 0) {
+        publish({ docRefreshError: deps.t('doc.refreshEmpty') })
+        return
+      }
       // Plain `.txt`: one paragraph per line, no frontmatter, no block syntax.
       const parsed = /\.txt$/i.test(path)
         ? { blocks: plainTextBlocks(result.value.text), frontmatter: undefined as string | undefined }
@@ -274,7 +294,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
         previousText = result.value.text
         publish({
           current: path, docStatus: 'ready', doc: result.value, blocks: parsed.blocks,
-          frontmatter: parsed.frontmatter, docError: undefined, refreshedAt: Date.now(),
+          frontmatter: parsed.frontmatter, docError: undefined, docRefreshError: undefined, refreshedAt: Date.now(),
           changedRanges: changed.length > 0 && changed.length < 60 ? changed : [],
         })
         if (changed.length > 0) {
@@ -285,7 +305,7 @@ export function createStore(deps: StoreDeps): StoreHandle {
         previousText = result.value.text
         publish({
           current: path, docStatus: 'ready', doc: result.value, blocks: parsed.blocks,
-          frontmatter: parsed.frontmatter, docError: undefined, changedRanges: [],
+          frontmatter: parsed.frontmatter, docError: undefined, docRefreshError: undefined, changedRanges: [],
           restoreScroll: restoreTop,
         })
         persistCurrent(path)
@@ -370,6 +390,12 @@ export function createStore(deps: StoreDeps): StoreHandle {
     },
     open: (path, options) => { void openDoc(path, false, undefined, options?.hostId) },
     retry: () => { void runList(); if (state.current !== undefined) void openDoc(state.current, false) },
+    reload: () => {
+      // The ⟳ button: same document, same reading position. An explicit reload is
+      // how a user recovers from a stalled refresh; losing their place on top of
+      // that makes recovery feel like a penalty.
+      if (state.current !== undefined) void openDoc(state.current, false, lastScroll)
+    },
     saveScroll,
     refreshWatchers: () => {
       if (disposed) return

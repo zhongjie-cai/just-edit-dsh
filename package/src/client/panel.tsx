@@ -648,7 +648,11 @@ export function ReviewPanel(props: any): React.ReactNode {
           || (liveSession.current.running && !wasRunning),
       })
       if (outcome.kind === 'error') {
-        setDialog(d => (d === undefined ? d : { ...d, sending: false, error: outcome.message || t('dialog.noReply') }))
+        // A transport failure ("Failed to fetch", "NetworkError") says nothing the
+        // user can act on and hides the real question: did the request get through?
+        const transport = /failed to fetch|networkerror|ERR_NETWORK|load failed/i.test(outcome.message)
+        const shown = outcome.message ? (transport ? `${t('dialog.networkLost')}\n(${outcome.message})` : outcome.message) : t('dialog.noReply')
+        setDialog(d => (d === undefined ? d : { ...d, sending: false, error: shown }))
         return
       }
       setDialog(undefined)
@@ -779,7 +783,7 @@ export function ReviewPanel(props: any): React.ReactNode {
         <button type="button" className="je-btn" onClick={() => { setShowList(true); if (st.files.length === 0) store.refreshList() }} title={t('list.title')}>☰</button>
         <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('settings.title')}>⚙</button>
         {st.current !== undefined && (
-          <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.open(st.current as string) }} title={t('doc.reload')}>⟳</button>
+          <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.reload() }} title={t('doc.reload')}>⟳</button>
         )}
       </div>
 
@@ -995,6 +999,14 @@ export function ReviewPanel(props: any): React.ReactNode {
           </div>
         )}
         {st.docError !== undefined && st.docStatus === 'ready' && <div className="je-note">{st.docError}</div>}
+        {/* A background refresh that failed or read a mid-write empty file: the
+            text on screen is the last good one, and this says so with a way out. */}
+        {st.docRefreshError !== undefined && st.docStatus === 'ready' && (
+          <div className="je-msg je-notice" role="status">
+            {st.docRefreshError}
+            <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.reload() }}>{t('doc.reload')}</button>
+          </div>
+        )}
         {st.docStatus === 'ready' && (
           <article className="je-doc">
             {st.frontmatter !== undefined && st.frontmatter.trim() !== '' && (
