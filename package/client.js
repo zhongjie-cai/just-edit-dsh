@@ -342,6 +342,13 @@ var panel_default = `/* just-edit review panel styles. Classes are prefixed \`je
   background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));
 }
 
+/* A switch that is currently open: pressed-in, so the second click is expected. */
+.je-btn-on,
+.je-btn-on:hover {
+  background: var(--dsw-alias-selected-bg-color, rgba(76, 141, 255, 0.22));
+  color: var(--dsw-alias-accent-color, #7fb0ff);
+}
+
 /* ---- list ---- */
 .je-listbox {
   border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));
@@ -2607,7 +2614,7 @@ function saveFilters(filters) {
 }
 
 // package/src/client/version.ts
-var PLUGIN_VERSION = true ? "0.8.10" : "dev";
+var PLUGIN_VERSION = true ? "0.8.11" : "dev";
 
 // package/src/client/panel.tsx
 var MAX_QUOTE_CHARS = 8e3;
@@ -2740,7 +2747,6 @@ function ReviewPanel(props) {
   const [selMenu, setSelMenu] = (0, import_react2.useState)();
   const [dialog, setDialog] = (0, import_react2.useState)();
   const [showList, setShowList] = (0, import_react2.useState)(false);
-  const listAutoOpened = (0, import_react2.useRef)(false);
   const revealHeading = (0, import_react2.useCallback)((index) => {
     const body = bodyRef.current;
     if (body === null) return;
@@ -2861,12 +2867,6 @@ function ReviewPanel(props) {
     const timer = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(timer);
   }, [needTick]);
-  (0, import_react2.useEffect)(() => {
-    if (st.listStatus === "ready" && !listAutoOpened.current && st.docStatus === "none" && st.current === void 0 && st.files.length > 0) {
-      listAutoOpened.current = true;
-      setShowList(true);
-    }
-  }, [st.listStatus, st.docStatus, st.current, st.files.length]);
   const escArmed = (0, import_react2.useRef)(false);
   (0, import_react2.useEffect)(() => {
     if (selMenu === void 0 && dialog === void 0) return;
@@ -3222,13 +3222,38 @@ function ReviewPanel(props) {
     const el = body.querySelector(`[data-je-s="${block.start}"]`);
     if (el !== null) el.scrollIntoView({ block: "center", behavior: "smooth" });
   };
-  return /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-root", "data-je-panel": true, ref: rootRef }, /* @__PURE__ */ import_react2.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-bar" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-dot ${running ? "je-dot-run" : "je-dot-idle"}`, "aria-hidden": "true" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-status" }, running ? t("status.running") : t("status.idle")), queuedCount > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-queued", title: t("status.queued") }, "\u23F3", queuedCount), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-watch ${st.watching ? "je-watch-on" : "je-watch-off"}`, title: st.watching ? t("watch.on") : t("watch.off") }, st.watching ? "\u29BF" : "\u25CC"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
-    setShowList(true);
-    if (st.files.length === 0) store.refreshList();
-  }, title: t("list.title") }, "\u2630"), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
-    setShowActions((v) => !v);
-    setShowList(false);
-  }, title: t("settings.title") }, "\u2699"), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
+  return /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-root", "data-je-panel": true, ref: rootRef }, /* @__PURE__ */ import_react2.default.createElement("style", null, panel_default), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-bar" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-dot ${running ? "je-dot-run" : "je-dot-idle"}`, "aria-hidden": "true" }), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-status" }, running ? t("status.running") : t("status.idle")), queuedCount > 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-queued", title: t("status.queued") }, "\u23F3", queuedCount), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("span", { className: `je-watch ${st.watching ? "je-watch-on" : "je-watch-off"}`, title: st.watching ? t("watch.on") : t("watch.off") }, st.watching ? "\u29BF" : "\u25CC"), /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: `je-btn ${showList ? "je-btn-on" : ""}`,
+      "aria-expanded": showList,
+      onClick: () => {
+        const next = !showList;
+        setShowList(next);
+        if (next) {
+          setShowActions(false);
+          if (st.files.length === 0) store.refreshList();
+        }
+      },
+      title: t("list.title")
+    },
+    "\u2630"
+  ), /* @__PURE__ */ import_react2.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: `je-btn ${showActions ? "je-btn-on" : ""}`,
+      "aria-expanded": showActions,
+      onClick: () => {
+        const next = !showActions;
+        setShowActions(next);
+        if (next) setShowList(false);
+      },
+      title: t("settings.title")
+    },
+    "\u2699"
+  ), st.current !== void 0 && /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => {
     recordAnchor();
     store.reload();
   }, title: t("doc.reload") }, "\u27F3")), notice !== void 0 && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-msg je-notice", role: "status" }, notice), showActions && /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox", role: "group", "aria-label": t("settings.title") }, /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-listbox-head" }, /* @__PURE__ */ import_react2.default.createElement("span", null, t("settings.title")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: "je-btn", onClick: () => setShowActions(false), "aria-label": t("list.close") }, "\u2715")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.replace")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(false) }, t("settings.off")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${replace ? "je-seg-on" : ""}`, onClick: () => toggleReplace(true) }, t("settings.on"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.replaceHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("settings.watch")), /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-spacer" }), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(true) }, t("settings.on")), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", className: `je-seg ${!watch ? "je-seg-on" : ""}`, onClick: () => toggleWatch(false) }, t("settings.off"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("settings.watchHint")), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-settings-row" }, /* @__PURE__ */ import_react2.default.createElement("span", { className: "je-hint" }, t("action.editTitle"))), /* @__PURE__ */ import_react2.default.createElement("div", { className: "je-note" }, t("action.editHint")), customActions.map((a) => /* @__PURE__ */ import_react2.default.createElement("div", { key: a.id, className: "je-action-row" }, /* @__PURE__ */ import_react2.default.createElement(

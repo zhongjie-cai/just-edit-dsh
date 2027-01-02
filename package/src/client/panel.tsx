@@ -214,7 +214,6 @@ export function ReviewPanel(props: any): React.ReactNode {
   const [selMenu, setSelMenu] = useState<SelMenu | undefined>()
   const [dialog, setDialog] = useState<DialogState | undefined>()
   const [showList, setShowList] = useState(false)
-  const listAutoOpened = useRef(false)
 
   // Reveal an in-document anchor: scroll its heading into view and flash it,
   // the same affordance a cross-file jump gets. The heading is addressed by its
@@ -366,13 +365,11 @@ export function ReviewPanel(props: any): React.ReactNode {
     return () => clearInterval(timer)
   }, [needTick])
 
-  // Auto-open the list exactly once when there is nothing to show instead.
-  useEffect(() => {
-    if (st.listStatus === 'ready' && !listAutoOpened.current && st.docStatus === 'none' && st.current === undefined && st.files.length > 0) {
-      listAutoOpened.current = true
-      setShowList(true)
-    }
-  }, [st.listStatus, st.docStatus, st.current, st.files.length])
+  // The list used to open itself the first time the panel had files and no
+  // document. That made ☰ look broken — the overlay was already up, so the first
+  // click appeared to do nothing (and the user had to find the ✕ to get rid of
+  // it). The empty document area already carries a 「稿件列表」button, so opening
+  // stays one click away and ☰ is now honestly a switch.
 
   // Global dismissal: outside mousedown closes the selection bar; Escape closes
   // the bar, and closes the dialog (a second Escape within a window when the
@@ -780,8 +777,31 @@ export function ReviewPanel(props: any): React.ReactNode {
         )}
         {/* Opening the list must not re-walk the tree: on a remote link a walk is
             one round trip per directory. The ⟳ inside the list does that on demand. */}
-        <button type="button" className="je-btn" onClick={() => { setShowList(true); if (st.files.length === 0) store.refreshList() }} title={t('list.title')}>☰</button>
-        <button type="button" className="je-btn" onClick={() => { setShowActions(v => !v); setShowList(false) }} title={t('settings.title')}>⚙</button>
+        {/* Both are switches, not one-way openers: a control that only opens is a
+            second click the user has to hunt for elsewhere (the ✕ inside). */}
+        <button
+          type="button"
+          className={`je-btn ${showList ? 'je-btn-on' : ''}`}
+          aria-expanded={showList}
+          onClick={() => {
+            const next = !showList
+            setShowList(next)
+            if (next) {
+              setShowActions(false)
+              // Opening must not re-walk the tree (one round trip per directory
+              // on a remote link); an empty list is the one case that needs it.
+              if (st.files.length === 0) store.refreshList()
+            }
+          }}
+          title={t('list.title')}
+        >☰</button>
+        <button
+          type="button"
+          className={`je-btn ${showActions ? 'je-btn-on' : ''}`}
+          aria-expanded={showActions}
+          onClick={() => { const next = !showActions; setShowActions(next); if (next) setShowList(false) }}
+          title={t('settings.title')}
+        >⚙</button>
         {st.current !== undefined && (
           <button type="button" className="je-btn" onClick={() => { recordAnchor(); store.reload() }} title={t('doc.reload')}>⟳</button>
         )}

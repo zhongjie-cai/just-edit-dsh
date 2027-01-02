@@ -996,6 +996,47 @@ describe('panel mount', () => {
     await cleanup()
   })
 
+  it('☰ and ⚙ are switches: a second click closes what they opened', async () => {
+    const { host, t, flush, cleanup, click } = await mountPanel()
+    const byTitle = (title: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find(b => b.getAttribute('title') === title) as HTMLButtonElement | undefined
+
+    const listBtn = byTitle(t('list.title'))!
+    const gear = byTitle(t('settings.title'))!
+    // Both overlays share the `.je-listbox` chrome, so they are told apart by role.
+    const listPane = '[role="navigation"]'
+    const settingsPane = `[aria-label="${t('settings.title')}"]`
+    expect(host.querySelector(listPane), 'closed to start').toBeNull()
+
+    await click(listBtn)
+    await flush()
+    expect(host.querySelector(listPane), 'first click opens the list').not.toBeNull()
+    expect(listBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(listBtn.className, 'the button shows it is holding something open').toContain('je-btn-on')
+
+    await click(listBtn)
+    await flush()
+    expect(host.querySelector(listPane), 'second click closes it again').toBeNull()
+    expect(listBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(listBtn.className).not.toContain('je-btn-on')
+
+    await click(gear)
+    await flush()
+    expect(host.querySelector(settingsPane), 'the gear opens its panel').not.toBeNull()
+    await click(gear)
+    await flush()
+    expect(host.querySelector(settingsPane), 'and closes it').toBeNull()
+
+    // The two overlays stay mutually exclusive in the direction that matters.
+    await click(gear)
+    await flush()
+    await click(listBtn)
+    await flush()
+    expect(host.querySelector(listPane)).not.toBeNull()
+    expect(host.querySelector(settingsPane), 'opening the list takes the gear panel away').toBeNull()
+    await cleanup()
+  })
+
   it('jumps the list to the document already on screen', async () => {
     const { host, t, flush, cleanup, click } = await mountPanel()
     await openDoc(host, t, flush, click)

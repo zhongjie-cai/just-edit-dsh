@@ -64,6 +64,13 @@
   background: var(--dsw-alias-hover-bg-color, rgba(128, 128, 128, 0.15));
 }
 
+/* A switch that is currently open: pressed-in, so the second click is expected. */
+.je-btn-on,
+.je-btn-on:hover {
+  background: var(--dsw-alias-selected-bg-color, rgba(76, 141, 255, 0.22));
+  color: var(--dsw-alias-accent-color, #7fb0ff);
+}
+
 /* ---- list ---- */
 .je-listbox {
   border-bottom: 1px solid var(--dsw-alias-border-color, rgba(128, 128, 128, 0.25));
